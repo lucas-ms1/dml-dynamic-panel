@@ -43,6 +43,10 @@ data/processed/*
 # Convenience archives
 overleaf_upload.zip
 
+# Local notes (not part of replication package)
+feedback-*.md
+docs/claim_evidence_audit.md
+
 # Redundant artifacts from local experimentation
 code/figures/
 code/tables/
