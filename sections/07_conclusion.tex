@@ -1,0 +1,80 @@
+\section{Conclusion}\label{sec:conclusion}
+
+This paper addresses a gap in inference for dynamic target parameters in panel data with high-dimensional controls: standard double machine learning methods assume i.i.d.\ observations, while dynamic panels exhibit serial dependence and fixed effects; classical dynamic panel inference is not designed for machine-learning-based nuisance estimation, which can introduce regularization and overfitting biases.
+We address this gap by combining orthogonal score construction with dependence-aware cross-fitting, delivering an estimator that reduces regularization bias and overfitting in machine-learned nuisance components while respecting the panel structure through blocked-time folds and unit-clustered variance estimation.
+
+\subsection{Theoretical Contribution}
+
+Our theoretical results establish asymptotic normality of the cross-fitted DML estimator under a large-$N$ panel asymptotic framework with weak within-unit serial dependence (specifically, $\alpha$-mixing with summable coefficients) and cross-sectional independence.
+The key technical contributions are: (i) an orthogonal score construction that decouples target inference from nuisance estimation error, ensuring that nuisance estimation error enters only at second order under a product-rate condition; (ii) a blocked-time cross-fitting scheme that respects serial dependence by holding out contiguous blocks of time periods across all units, ensuring that training and test sets are separated in time and that train--test dependence in the cross-fitted scores is asymptotically negligible under the mixing conditions; and (iii) a unit-clustered variance estimator that accounts for within-unit serial correlation by aggregating score contributions within each unit before squaring, delivering feasible inference with $\sqrt{N}$ scaling.
+The results hold under high-level rate conditions on the nuisance learners, allowing for flexible ML methods such as Lasso or random forests, and require $T$ to be sufficiently large relative to the number of folds $K$; when $W_{it}$ includes within-demeaned lagged outcomes, we additionally require $\sqrt{N}/T\to 0$ so Nickell-type contamination is $o(N^{-1/2})$ for inference on $\theta_0$ (Assumption \ref{ass:nickell}).
+
+\subsection{Simulation Evidence}
+
+The Monte Carlo evidence in Section \ref{sec:simulation} supports the theoretical predictions and clarifies when the benefits of orthogonality and cross-fitting are most material.
+Table \ref{tab:sim_grid} reports bias, RMSE, and coverage across six scenarios that vary serial dependence ($\rho$), dimensionality ($p$), and confounding structure.
+Figure \ref{fig:sim_coverage} plots empirical coverage of 95\% confidence intervals, and Figure \ref{fig:sim_bias_rmse} shows bias and RMSE patterns.
+
+Several robust patterns emerge.
+(i) \textbf{DML improves inference reliability in challenging scenarios.} In high-dimensional settings ($p=200$, $\rho=0.4$, nonlinear), DML achieves coverage of 0.86 while Orthogonal-no-split drops to 0.74, and DML shows lower bias (0.015) than Orthogonal-no-split (-0.028).
+Under strong serial dependence ($\rho=0.8$), DML coverage is 0.89 (below nominal), while other methods achieve coverage of 0.93--0.94; DML shows slightly higher RMSE (0.032 vs 0.029) in this scenario.
+Across the grid, DML coverage ranges from 0.86 to 0.91, with the lowest coverage (0.86) occurring in the high-dimensional scenario and the highest (0.91) in scenarios with low to moderate serial dependence.
+(ii) \textbf{Orthogonal-no-split can miscover when dimensionality is high.} Without sample splitting, regularization bias accumulates in high-dimensional scenarios, leading to coverage as low as 0.74 in the $p=200$ case, despite using orthogonal scores.
+(iii) \textbf{Post-ML (non-orthogonal) can exhibit bias and miscoverage.} Post-ML shows similar or slightly larger bias than orthogonal methods in most scenarios, with coverage ranging from 0.77 to 0.94.
+The differences are most pronounced in high-dimensional settings, where regularization bias from non-orthogonal estimation becomes material.
+(iv) \textbf{FE-OLS provides a useful benchmark but degrades under misspecification.} FE-OLS performs reasonably well when controls are linear (coverage 0.80), but bias can be substantial (-0.032) when the linear approximation is poor or when $p$ is large.
+
+These patterns align with the theoretical framework: orthogonality removes first-order bias from nuisance estimation error, while cross-fitting controls overfitting effects that can inflate variance estimates.
+The combination of both (DML) provides reliable inference across the scenario grid, with particular benefits in high-dimensional settings with strong confounding.
+
+\subsection{Practical Guidance}
+
+For applied researchers using DML in dynamic panel settings, we offer the following recommendations.
+(i) \textbf{When to prefer DML over FE-OLS:} DML is particularly valuable when the number of controls $p$ is large relative to sample size, confounding is suspected to be nonlinear, or flexible nuisance adjustment is needed to satisfy exogeneity conditions.
+When $p$ is small and controls are well-approximated by linear functions, FE-OLS may be sufficient and computationally simpler.
+(ii) \textbf{Fold choice:} Use blocked-time cross-fitting with $K$ fixed (e.g., $K=4$) and $T$ sufficiently large relative to $K$ (e.g., $T \ge 2K$).
+The blocked-time construction separates training and test sets in time, reducing overfitting bias while maintaining compatibility with weak serial dependence under the mixing conditions.
+For theoretical convenience under serial dependence, Section \ref{sec:theory} states results for a buffer length $B_T$ that grows slowly with $T$ (so $\alpha(B_T) \to 0$).
+Algorithm 1 defaults to a growing-buffer rule such as $B=\lceil \log T\rceil$ (as required by the main asymptotic framework), and allows $B=0$ only as a short-$T$ stress-test/heuristic setting.
+In very short panels, additional buffering can be infeasible and $B=0$ should be read as ``lag purge only'' rather than as an endorsement of no separation.
+When $T$ is moderate/large, buffers are feasible and align the fold construction with the asymptotic guardrails (Section \ref{sec:theory}); reporting sensitivity to $B>0$ is recommended when serial dependence is strong.
+(iii) \textbf{Caution for short panels and highly persistent series:} When $T$ is very small (e.g., $T < 6$), Nickell-type bias may be non-negligible, and the blocked-time fold construction may leave insufficient observations per fold.
+This limitation should be investigated in future work, as our simulations use $T=8$ and do not cover very short panels.
+For highly persistent series ($\rho$ near 1), consider increasing $T$ or using alternative moment-based approaches that explicitly handle dynamic bias.
+Our simulations cover $\rho$ up to 0.8; in the short-$T$ grid (Table \ref{tab:sim_grid}), performance does deteriorate in the $\rho=0.8$ regime, and the buffer-sensitivity experiment (Table \ref{tab:sim_buffer_sensitivity}) illustrates the practical tradeoff between fold purity and nuisance-learning precision when $T$ is small.
+(iv) \textbf{Learner quality diagnostics:} Monitor out-of-sample fit quality for nuisance learners (e.g., out-of-sample $R^2$ or MSE on held-out folds) to detect weak identification or poor nuisance estimation.
+If residualized treatment variance is very small, inference may be unreliable regardless of method choice.
+(v) \textbf{Variance estimation:} Use unit-clustered robust standard errors as implemented in Algorithm 1, which accounts for within-unit serial correlation.
+In settings with strong common time shocks, consider time-clustered or two-way clustered variance estimators, though the theory for such extensions is not developed here.
+(vi) \textbf{Learner selection:} DML is modular with respect to the ML learners, but finite-sample performance depends on tuning and validation.
+For time series, use blocked validation rather than naive i.i.d.\ cross-validation.
+Lasso is a natural default for high-dimensional linear confounding; random forests may help with nonlinear confounding but require careful tuning to avoid bias.
+
+\subsection{Limitations and Extensions}
+
+Several directions are promising for strengthening the framework and broadening its applicability.
+
+\textbf{Short panels and dynamic bias.}
+When $T$ is very small, Nickell-type bias may be non-negligible for the autoregressive coefficient and can contaminate inference if not handled carefully.
+A natural extension is to combine orthogonal-score DML with classical moment restrictions (e.g., Arellano--Bond/Arellano--Bover/Blundell--Bond style constructions) to obtain a bias-robust dynamic component while retaining flexible nuisance adjustment.
+Doing so requires careful integration of orthogonalization with instrument selection and cross-fitting, and may benefit from time buffers in finite samples to reduce leakage under strong persistence.
+
+\textbf{Cross-sectional dependence.}
+The theory in the main text is stated under cross-sectional independence with weak within-unit serial dependence.
+Extending the results to panels with strong factor structures, network dependence, or persistent aggregate shocks is important for macro-finance applications.
+Methodologically, this points to fold designs and variance estimators that explicitly accommodate common components, potentially using factor-augmented nuisance learning and two-way (unit$\times$time) clustering, though the theoretical development of such extensions is beyond the scope of this paper.
+
+\textbf{Richer dynamics and heterogeneous effects.}
+Empirically, dynamic responses can be nonlinear and heterogeneous across units and states.
+The orthogonal-score approach extends naturally to distributed-lag specifications, state-dependent effects, and partially linear models with interactions (e.g., $\theta_0$ varying with a low-dimensional state variable).
+This would permit impulse-response style objects that remain robust to high-dimensional confounding.
+
+\textbf{Finite-sample calibration and tuning.}
+Systematic guidance on blocked validation, hyperparameter stability, and learner choice in dynamic panels remains a valuable area for future work.
+The simulation evidence suggests that DML is robust across a range of scenarios, but practitioner guidance on tuning and validation in finite samples would strengthen the framework.
+
+\subsection{Takeaway}
+
+The main message is that valid inference for dynamic target parameters is feasible even in richly confounded panel settings, provided one uses orthogonal moments and cross-fitting tailored to dependence.
+The combination of orthogonality and blocked-time cross-fitting delivers inference that reduces regularization bias and overfitting, with coverage ranging from 0.86 to 0.91 across scenarios in this grid, showing particular benefits in high-dimensional settings with strong confounding.
+This template is intended to be directly usable by practitioners who want to bring modern ML flexibility to dynamic panel designs without sacrificing inferential credibility.

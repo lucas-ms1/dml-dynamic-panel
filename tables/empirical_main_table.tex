@@ -1,0 +1,11 @@
+\begin{tabular}{l l c r r r l r r c}
+\toprule
+Spec & Outcome & $\hat{\theta}$ (SE) & $n$ & Countries & Periods & Learner & K & Buffer & Lags (y/x/d$_W$) \\
+\midrule
+S0 & ngdp & $1.43 \times 10^{-4}$ ($6.91 \times 10^{-5}$) & 1444 & 20 & 89 & lasso & 4 & 5 & 1/1/1 \\
+\bottomrule
+\end{tabular}
+\vspace{0.25em}
+\begin{minipage}{0.95\linewidth}
+\footnotesize \emph{Notes:} $n$ is the number of usable unit--time observations (after lag construction and missingness). Lags (y/x/d$_W$) denote outcome, control, and treatment-history lags included in $W_{it}$. Blocked-time cross-fitting with unit fixed effects and unit-clustered standard errors. In macro panels, residual common time shocks can induce cross-sectional dependence not covered by the baseline theory; consider time fixed effects and/or time/two-way clustered inference as robustness.
+\end{minipage}

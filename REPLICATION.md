@@ -1,0 +1,41 @@
+# Replication guide
+
+## What this repo contains
+- Paper source (`main.tex`, `sections/`, `appendix/`) and paper-ready outputs (`tables/`, `figures/`).
+- Simulation code in `code/` (Monte Carlo experiments).
+- DML implementation and utilities in `src/` (blocked-time cross-fitting, optional time buffer, clustered SEs).
+- End-to-end runners in `scripts/` that produce the paper-facing artifacts.
+
+## Setup
+Create a Python environment and install dependencies:
+
+- `python -m venv .venv`
+- `./.venv/Scripts/python -m pip install -U pip`
+- `./.venv/Scripts/pip install -r requirements.txt`
+
+## Reproduce paper tables/figures from simulations
+Runs the main simulation study (can take time depending on `R`, learners, and grid size):
+
+- `./.venv/Scripts/python scripts/run_full_simulation_study.py`
+
+Raw run artifacts go to `outputs/simulations/…`. Paper-facing artifacts go to:
+- `tables/`
+- `figures/`
+
+## Empirical validation (requires external data)
+This repository intentionally does **not** commit raw/processed datasets.
+
+1. Put source files under:
+   - `data/raw/gmd/` (a `.parquet` or `.csv` file; the loader auto-detects the largest file)
+   - `data/raw/imf_shocks/` (a `.xlsx` or `.csv` with an `mps` column; sheet auto-detection supported)
+2. Configure paths/options in `configs/empirical_validation_gmd.yaml`.
+3. Run:
+   - `./.venv/Scripts/python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
+
+Outputs are written to `tables/` (and run logs/metadata under `outputs/empirical_validation/`).
+
+## Build the PDF
+Requires LaTeX + `latexmk`:
+
+- `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`
+

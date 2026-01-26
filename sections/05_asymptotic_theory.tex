@@ -1,0 +1,150 @@
+\section{Asymptotic Theory}\label{sec:theory}
+
+This section states high-level results for the cross-fitted DML estimator $\hat\theta$ defined in \eqref{eq:theta_hat}.
+The goal is to justify asymptotic normality and feasible inference under panel dependence, leveraging Neyman orthogonality and the product-rate condition in Assumption \ref{ass:nuisance}.
+Proofs are deferred to the Appendix.
+Our formal results are stated for large-$N$, large-$T$ panels with time-block separation (buffer $B_T \to \infty$); when $W_{it}$ includes within-demeaned lagged outcomes, we additionally require $\sqrt{N}/T\to 0$ to make Nickell-type contamination negligible for $\sqrt{N}$ inference (Assumption \ref{ass:nickell}). Section \ref{sec:simulation} reports (i) a deliberately hard short-$T$ stress test ($T=8$), where additional buffering is largely infeasible and the theory is not intended to be sharp, and (ii) a $T$-varying scaling experiment (Appendix A.6) that directly exercises the large-$T$ asymptotic regime.
+
+\subsection{Setup}
+
+Let $L_\ast:=\max\{L_y,L_d,L_x\}$ denote the maximum lag depth used in $W_{it}$ (assumed fixed), and let $\mathcal{T}_{\mathrm{use}}:=\{L_\ast+1,\dots,T\}$ denote the usable time index set (so that all lagged histories entering $W_{it}$ exist).
+Let $n:=N(T-L_\ast)$ be the effective sample size (Definition 1).
+Let $\eta_0=(\ell_{0},m_{0})$ denote the true nuisance functions and $\hat\eta$ the cross-fitted estimators.
+
+\paragraph{Notation for blocked-time folds with buffer.}
+Following Algorithm 1, we partition the usable time index set $\mathcal{T}_{\mathrm{use}}$ into $K$ contiguous blocks $\{\mathcal{T}_k\}_{k=1}^K$.
+Define an \emph{effective} buffer $B_\ast:=B+L_\ast$ that both (i) separates training and test blocks by $B$ periods for dependence control and (ii) purges training observations whose lagged feature windows would overlap the held-out test block.
+For an effective buffer length $B_\ast \ge 0$, define for each fold $k$:
+\begin{itemize}
+\item Test time indices: $\mathcal{T}_k$ (the $k$-th time block).
+\item Buffer time indices: $\mathcal{G}_k(B_\ast) := \{t \in \mathcal{T}_{\mathrm{use}}: \min_{s \in \mathcal{T}_k} |t-s| \le B_\ast\} \setminus \mathcal{T}_k$.
+\item Training time indices: $\mathcal{J}_k(B_\ast) := \mathcal{T}_{\mathrm{use}} \setminus (\mathcal{T}_k \cup \mathcal{G}_k(B_\ast))$.
+\end{itemize}
+The fold $k$ test set is $\mathcal{I}_k := \{(i,t): i=1,\dots,N; t\in\mathcal{T}_k\}$, and the fold $k$ training set is $\mathcal{J}_k := \{(i,t): i=1,\dots,N; t\in\mathcal{J}_k(B_\ast)\}$.
+Nuisance functions are trained on $\mathcal{J}_k$ and scores are evaluated on $\mathcal{I}_k$ (not on the buffer $\mathcal{G}_k(B_\ast)$).
+Define the orthogonal score $\psi(\cdot,\theta,\eta)$ in \eqref{eq:score} and the moment function
+\[
+M(\theta,\eta) := \E\big[\psi(\cdot,\theta,\eta)\big].
+\]
+Let $J_0 := \partial_\theta M(\theta,\eta_0)\big|_{\theta=\theta_0}$ denote the population Jacobian.
+In our setting,
+\[
+J_0 = -\,\E\!\left[\tilde{D}_{it}^2\right],
+\]
+where $\tilde{D}_{it}=\ddot{D}_{it}-m_{0}(W_{it})$.
+
+\subsection{Asymptotic linearity and normality}
+
+\begin{assumption}[Regularity for the orthogonal score]\label{ass:score_reg}
+(i) $0<\E[\tilde{D}_{it}^2]<\infty$ and $\E[\tilde{D}_{it}^4]<\infty$.
+
+(ii) The score is Neyman-orthogonal at $(\theta_0,\eta_0)$ and Lipschitz in $\eta$ in a neighborhood of $\eta_0$ under $L_2$ norms.
+
+(iii) The cross-fitted nuisance estimators satisfy Assumption \ref{ass:nuisance}, and the blocked-time fold construction with effective buffer $B_{T,\ast}:=B_T+L_\ast$ (Algorithm 1) yields asymptotically negligible train--test dependence under the weak serial dependence conditions in Assumption \ref{ass:dependence}.
+Specifically, the buffer separation between the training sets $\mathcal{J}_k(B_{T,\ast})$ and the held-out test block $\mathcal{T}_k$ ensures that the nuisance estimators used to score fold $k$ are trained on observations far in time from the evaluation sample.
+Under the mixing conditions and the requirement that $\alpha(B_T) \to 0$ (and hence $\alpha(B_{T,\ast})\to 0$ when $L_\ast$ is fixed), this makes train--test dependence asymptotically negligible.
+\end{assumption}
+
+\begin{theorem}[Asymptotic normality of $\hat\theta$]\label{thm:an}
+Suppose Assumptions \ref{ass:asymptotic}, \ref{ass:dependence}, \ref{ass:exogeneity}, \ref{ass:overlap}, \ref{ass:nuisance}, and \ref{ass:score_reg} hold.
+Let $\hat\theta$ be the blocked-time cross-fitted DML estimator with effective buffer $B_{T,\ast}:=B_T+L_\ast$ defined in Algorithm 1 (Section \ref{sec:estimation}), where nuisances are trained on $\mathcal{J}_k(B_{T,\ast})$ and scores are evaluated on $\mathcal{T}_k$ for each fold $k=1,\dots,K$.
+Define the influence function at the observation level:
+\[
+\varphi_{it} := -J_0^{-1}\,\psi\big((Y_{it},D_{it},X_{it}),\theta_0,\eta_0\big),
+\]
+where $\psi$ is defined in \eqref{eq:score} and $J_0 = -\E[\tilde{D}_{it}^2]$.
+Define the cluster-level influence function:
+\[
+S_i := \frac{1}{T-L_\ast}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it}.
+\]
+Then, as $N\to\infty$ (with $T$ satisfying Assumption \ref{ass:asymptotic}),
+\[
+\sqrt{N}\,(\hat\theta-\theta_0) = \frac{1}{\sqrt{N}}\sum_{i=1}^N S_i + o_p(1),
+\]
+and
+\[
+\sqrt{N}\,(\hat\theta-\theta_0)\ \Rightarrow\ \mathcal{N}(0,\Omega),
+\]
+where
+\[
+\Omega := \Var(S_i) = \frac{1}{(T-L_\ast)^2}\Var\!\left(\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it}\right)
+\]
+under unit-level clustering (i.e., independence across $i$ with within-$i$ serial dependence allowed by Assumption \ref{ass:dependence}).
+\end{theorem}
+
+\begin{corollary}[Nickell-type contamination is $o(N^{-1/2})$ under $\sqrt{N}/T\to 0$]\label{cor:nickell}
+Suppose Assumptions \ref{ass:asymptotic}, \ref{ass:dependence}, \ref{ass:overlap}, \ref{ass:nuisance}, \ref{ass:score_reg}, and \ref{ass:nickell} hold.
+Then the population score at $\theta_0$ satisfies $M(\theta_0,\eta_0)=O(T^{-1})$, so the expansion in Theorem \ref{thm:an} becomes
+\[
+\sqrt{N}\,(\hat\theta-\theta_0) = \frac{1}{\sqrt{N}}\sum_{i=1}^N S_i + o_p(1) + O\!\left(\frac{\sqrt{N}}{T}\right).
+\]
+In particular, if $\sqrt{N}/T\to 0$, the conclusion of Theorem \ref{thm:an} continues to hold with the same limiting distribution.
+\end{corollary}
+
+\begin{remark}[Interpretation]
+The theorem states that orthogonality and blocked-time cross-fitting with buffer deliver an estimator whose first-order behavior is the same as if the nuisance functions were known.
+The product-rate condition $\delta_{Y,n}\delta_{D,n}=o(n^{-1/2})$ ensures that nuisance estimation error enters only at second order, despite potentially slow individual nuisance convergence rates.
+The blocked-time fold construction with effective buffer $B_{T,\ast}=B_T+L_\ast$ ensures that training sets $\mathcal{J}_k(B_{T,\ast})$ and test sets $\mathcal{T}_k$ are separated in time \emph{and} that no training observation's lagged feature window overlaps the held-out test block, making train--test dependence for the cross-fitted score asymptotically negligible under weak serial dependence and the condition that $\alpha(B_T) \to 0$.
+\end{remark}
+
+\begin{remark}[Role of $T$ in the asymptotic variance]
+The cluster-level influence function $S_i = (T-L_\ast)^{-1}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it}$ averages the observation-level influence functions $\varphi_{it}$ over the $T-L_\ast$ usable time periods per unit.
+The asymptotic variance $\Omega = \Var(S_i) = (T-L_\ast)^{-2}\Var(\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it})$ depends on $T$ through two channels: (i) the averaging factor $(T-L_\ast)^{-2}$ that scales down the variance of the sum, and (ii) the within-unit correlation structure in $\Var(\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it})$, which captures the serial dependence of the score contributions within each unit.
+Under weak serial dependence (Assumption \ref{ass:dependence}), $\Var(\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it})$ grows on the order of $T$ (up to long-run variance adjustments), so $\Var(S_i)$ scales like $1/T$ through the $(T-L_\ast)^{-2}$ factor.
+The $\sqrt{N}$ scaling in the CLT reflects that inference is conducted at the unit (cluster) level, with $T$ entering the variance through the within-unit aggregation.
+Equivalently, since $\Var(\hat\theta-\theta_0)\approx \Omega/N$ and typically $\Omega=O(1/T)$, we have $\Var(\hat\theta-\theta_0)=O(1/(NT))$ under weak dependence.
+\end{remark}
+
+\paragraph{Proof roadmap.}
+The proof proceeds in four steps: (i) \textit{Orthogonal expansion}: use Neyman orthogonality to show that the moment condition error decomposes into an empirical process term and a second-order nuisance remainder; (ii) \textit{Control of remainder terms}: the product-rate condition $\delta_{Y,n}\delta_{D,n}=o(n^{-1/2})$ implies the nuisance remainder in the sample moment is $o_p(n^{-1/2})$, so under $\sqrt{N}$ scaling it is $\sqrt{N}\cdot o_p(n^{-1/2})=o_p(\sqrt{N/n})=o_p((T-L_\ast)^{-1/2})=o_p(1)$; (iii) \textit{Cross-fitting and dependence}: the blocked-time fold construction with buffer $B_T$ makes train--test dependence negligible, so cross-fitted scores behave like evaluations of a fixed score on the held-out blocks under the mixing conditions in Assumption \ref{ass:dependence} and the requirement that $\alpha(B_T) \to 0$; (iv) \textit{Cluster CLT}: apply a cluster central limit theorem to the cluster-level influence functions $S_i$, leveraging independence across $i$ and weak dependence within $i$ to obtain asymptotic normality with $\sqrt{N}$ scaling.
+See the Appendix for details.
+
+\subsection{Feasible variance estimation}
+
+The variance estimator matches the implementation in Algorithm 1.
+Define the cross-fitted score contributions at $\hat\theta$:
+\[
+\hat\psi_{it} := \hat{\tilde{D}}_{it}\Big(\hat{\tilde{Y}}_{it}-\hat\theta\,\hat{\tilde{D}}_{it}\Big),
+\]
+where $\hat{\tilde{Y}}_{it}$ and $\hat{\tilde{D}}_{it}$ are the cross-fitted residuals from Algorithm 1.
+Define the cluster sums (aggregating within each unit $i$):
+\[
+\hat\Psi_i := \sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it}.
+\]
+The Jacobian estimator is
+\[
+\hat J := -\frac{1}{n}\sum_{(i,t)\in\mathcal{I}} \hat{\tilde{D}}_{it}^2,
+\]
+where $n=N(T-L_\ast)$ is the effective sample size.
+The unit-clustered variance estimator is
+\begin{equation}\label{eq:Vhat}
+\hat V
+=
+\hat J^{-2}\cdot
+\frac{1}{n^2}\sum_{i=1}^N \hat\Psi_i^2
+=
+\hat J^{-2}\cdot
+\frac{1}{n^2}\sum_{i=1}^N
+\left(\sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it}\right)^2.
+\end{equation}
+
+\begin{theorem}[Consistency of $\hat V$]\label{thm:V}
+Under the conditions of Theorem \ref{thm:an} and mild additional moment conditions, the unit-clustered variance estimator $\hat V$ defined in \eqref{eq:Vhat} (computed using the cross-fitted estimator with buffer $B_T$) satisfies
+\[
+\hat V \plim \frac{\Omega}{N},
+\]
+where $\Omega = \Var(S_i)$ is the asymptotic variance in Theorem \ref{thm:an}.
+Note that $\hat V$ estimates the variance of $\hat\theta-\theta_0$ (not the variance of $\sqrt{N}(\hat\theta-\theta_0)$), so $\hat V = O_p(N^{-1})$ and $\Omega/N$ is the limiting variance of $\hat\theta-\theta_0$.
+Consequently,
+\[
+\frac{\hat\theta-\theta_0}{\sqrt{\hat V}}\ \Rightarrow\ \mathcal{N}(0,1),
+\]
+and Wald confidence intervals based on $\hat V$ are asymptotically valid.
+\end{theorem}
+
+\subsection{Notes on dependence and fold construction}
+
+Theorems \ref{thm:an}--\ref{thm:V} are stated under cross-sectional independence and weak within-unit serial dependence (Assumption \ref{ass:dependence}), with the blocked-time cross-fitting scheme with buffer $B_T$ specified in Algorithm 1.
+The unit-clustered variance estimator accounts for within-unit serial correlation by aggregating score contributions within each unit before squaring.
+In applications with strong common time shocks, one could alternatively use time-clustered or two-way clustered variance estimators, though the theory for such extensions is not developed here.
+The key requirement for cross-fitting is that the fold design with buffer $B_T$ yields asymptotically negligible train--test dependence under the mixing conditions in Assumption \ref{ass:dependence} and the requirement that $\alpha(B_T) \to 0$.

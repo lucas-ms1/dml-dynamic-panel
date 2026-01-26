@@ -1,0 +1,9 @@
+numpy
+pandas
+scikit-learn
+statsmodels
+pyyaml
+matplotlib
+pyarrow
+openpyxl
+pycountry

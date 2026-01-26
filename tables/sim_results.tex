@@ -1,0 +1,10 @@
+\begin{tabular}{lcccc}
+\toprule
+ & mean & sd & bias & rmse \\
+\midrule
+FE-OLS (linear controls) & 0.996 & 0.024 & -0.004 & 0.024 \\
+Naive plug-in (Lasso, no split) & 0.996 & 0.024 & -0.004 & 0.024 \\
+DML (Lasso, blocked-time) & 1.004 & 0.027 & 0.004 & 0.027 \\
+DML (RF, blocked-time) & 1.059 & 0.028 & 0.059 & 0.065 \\
+\bottomrule
+\end{tabular}

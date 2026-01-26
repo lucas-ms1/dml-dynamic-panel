@@ -1,0 +1,453 @@
+\section{Appendix: Proofs and Additional Results}
+
+This appendix provides proof sketches for the main asymptotic results and records a joint-score extension for estimating $(\rho_0,\theta_0)$ simultaneously.
+
+\subsection{A.1 Proof sketch for Theorem \ref{thm:an} (asymptotic normality)}
+
+We sketch the standard DML argument adapted to unit clustering and weak within-unit dependence.
+
+\paragraph{Step 1: Cross-fitted moment equation.}
+Let $\hat\eta$ denote the cross-fitted nuisance estimates and define the sample moment
+\[
+\hat M(\theta) := \frac{1}{n}\sum_{(i,t)\in\mathcal{I}} \psi\big((Y_{it},D_{it},X_{it}),\theta,\hat\eta\big).
+\]
+By construction, the pooled estimator $\hat\theta$ in \eqref{eq:theta_hat} solves $\hat M(\hat\theta)=0$.
+
+\paragraph{Step 2: Linearization in $\theta$.}
+A mean-value expansion yields
+\[
+0=\hat M(\hat\theta)=\hat M(\theta_0) + \hat J(\bar\theta)\,(\hat\theta-\theta_0),
+\]
+where $\hat J(\bar\theta)$ is the sample Jacobian evaluated at an intermediate value $\bar\theta$.
+Under Assumption \ref{ass:score_reg} and standard stability arguments,
+$\hat J(\bar\theta)\plim J_0$ with $J_0=-\E[\tilde D_{it}^2]$.
+
+\paragraph{Step 3: Orthogonality and nuisance remainder.}
+Decompose the centered moment:
+\[
+\hat M(\theta_0)-M(\theta_0,\eta_0)
+=
+\underbrace{\Big(\hat M(\theta_0)-M(\theta_0,\hat\eta)\Big)}_{\text{empirical process}}
++
+\underbrace{\Big(M(\theta_0,\hat\eta)-M(\theta_0,\eta_0)\Big)}_{\text{nuisance effect}}.
+\]
+The nuisance effect is second order because the score is Neyman-orthogonal at $(\theta_0,\eta_0)$ and the nuisances satisfy the product-rate condition in Assumption \ref{ass:nuisance}.
+Formally, a Taylor expansion in $\eta$ plus orthogonality implies
+\[
+M(\theta_0,\hat\eta)-M(\theta_0,\eta_0)=O_p(\|\hat \ell-\ell_{0}\|_2\cdot \|\hat m-m_{0}\|_2)=o_p(n^{-1/2}).
+\]
+Since $n=N(T-L_\ast)$ with fixed $L_\ast$, this remainder is negligible under $\sqrt{N}$ scaling:
+$\sqrt{N}\cdot o_p(n^{-1/2}) = o_p(\sqrt{N/n})=o_p((T-L_\ast)^{-1/2})=o_p(1)$.
+Cross-fitting ensures that the empirical process term behaves as if the nuisances were fixed (trained on an independent sample), up to negligible dependence induced by weak time dependence and fold construction.
+
+\paragraph{Step 4: Cluster CLT and influence function.}
+Combining the above, we obtain the asymptotic linear representation
+\[
+\sqrt{N}(\hat\theta-\theta_0)
+=
+-J_0^{-1}\cdot \frac{1}{\sqrt{N}}\sum_{i=1}^N \Big(\frac{1}{T-L_\ast}\sum_{t\in\mathcal{T}_{\mathrm{use}}}
+\psi\big((Y_{it},D_{it},X_{it}),\theta_0,\eta_0\big)\Big)
++o_p(1).
+\]
+Define the observation-level influence function $\varphi_{it} := -J_0^{-1}\psi((Y_{it},D_{it},X_{it}),\theta_0,\eta_0)$ and the cluster-level influence function $S_i := (T-L_\ast)^{-1}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it}$ as in Theorem \ref{thm:an}.
+Then the representation becomes
+\[
+\sqrt{N}(\hat\theta-\theta_0) = \frac{1}{\sqrt{N}}\sum_{i=1}^N S_i + o_p(1).
+\]
+Under Assumption \ref{ass:dependence}, the clusters $\{S_i\}_{i=1}^N$ are independent across $i$ (since units are independent) and each $S_i$ aggregates weakly dependent within-unit observations.
+A cluster (unit-level) central limit theorem yields asymptotic normality with variance $\Omega = \Var(S_i)$ as stated in Theorem \ref{thm:an}.
+
+\subsection{A.1.1 Proof sketch for Corollary \ref{cor:nickell} (Nickell-type contamination)}
+
+Corollary \ref{cor:nickell} relaxes the exact conditional mean restriction in Assumption \ref{ass:exogeneity} and allows a small (Nickell-order) violation as in Assumption \ref{ass:nickell}.
+Write the score at the true nuisances as
+\[
+\psi_{it}(\theta,\eta_0)=\tilde D_{it}\big(\tilde Y_{it}-\theta\,\tilde D_{it}\big),
+\]
+where $\tilde Y_{it}=\ddot Y_{it}-\ell_0(W_{it})$ and $\tilde D_{it}=\ddot D_{it}-m_0(W_{it})$.
+Using $\ddot Y_{it}=\theta_0\ddot D_{it}+h_0(W_{it})+\ddot U_{it}$ and the definitions of $(\ell_0,m_0)$, we have
+\[
+\tilde Y_{it}-\theta_0\tilde D_{it}
+=
+\ddot U_{it}-\E[\ddot U_{it}\mid W_{it}].
+\]
+Therefore the population moment at $\theta_0$ satisfies
+\[
+M(\theta_0,\eta_0)=\E[\psi_{it}(\theta_0,\eta_0)]
+=
+\E[\tilde D_{it}\ddot U_{it}],
+\]
+since $\E[\tilde D_{it}\E[\ddot U_{it}\mid W_{it}]]=0$ by $\E[\tilde D_{it}\mid W_{it}]=0$.
+Under Assumption \ref{ass:nickell}, $\E[\ddot U_{it}\mid \ddot D_{it},W_{it}]=r_{it,T}$ with $\|r_{it,T}\|_2\le C/T$, so
+\[
+M(\theta_0,\eta_0)
+=
+\E[\tilde D_{it}r_{it,T}]
+\le
+\|\tilde D_{it}\|_2\,\|r_{it,T}\|_2
+=
+O(T^{-1}),
+\]
+which yields the bias term $O(\sqrt{N}/T)$ in the $\sqrt{N}$-scaled expansion. If $\sqrt{N}/T\to 0$, this term is $o(1)$ and does not affect the limiting distribution in Theorem \ref{thm:an}.
+
+\subsection{A.1.2 Global within demeaning and fold purity}
+
+The blocked-time cross-fitting scheme is designed to prevent nuisance learners from exploiting serial dependence by training on observations too close in time to the held-out block.
+Global within demeaning couples all time periods through the unit mean $\bar A_i=T^{-1}\sum_{t=1}^T A_{it}$, so one may worry that it reintroduces train--test dependence.
+Here we record a simple bound showing that this coupling is weak in large $T$: each held-out observation enters a training-period within residual only through $\bar A_i$ with weight $1/T$, so the induced cross-block correlation vanishes as $T\to\infty$.
+
+\paragraph{A covariance bound.}
+Fix a unit $i$ and write $\bar U_i:=T^{-1}\sum_{r=1}^T U_{ir}$ and $\ddot U_{it}:=U_{it}-\bar U_i$.
+For any $t,s\in\{1,\dots,T\}$,
+\begin{align*}
+\Cov(\ddot U_{it},U_{is})
+&=
+\Cov(U_{it},U_{is})-\Cov(\bar U_i,U_{is})\\
+&=
+\Cov(U_{it},U_{is})
+-\frac{1}{T}\sum_{r=1}^T \Cov(U_{ir},U_{is}).
+\end{align*}
+Under Assumption \ref{ass:dependence}, standard mixing inequalities imply that the autocovariances of $(U_{it})$ are absolutely summable, so there exists a constant $C<\infty$ (uniform in $s$ and $T$) such that
+\[
+\left|\sum_{r=1}^T \Cov(U_{ir},U_{is})\right|\le C.
+\]
+Therefore,
+\[
+\left|\Cov(\ddot U_{it},U_{is})-\Cov(U_{it},U_{is})\right|
+\le \frac{C}{T}.
+\]
+In particular, if $t$ is in a training block and $s$ is in a held-out test block separated by at least $B_T$ periods, the original covariance $\Cov(U_{it},U_{is})$ is small under the mixing condition (and $\alpha(B_T)\to 0$), and the remaining dependence induced by global demeaning is of order $O(1/T)$.
+In the i.i.d.\ benchmark (no serial dependence), the formula gives $\Cov(\ddot U_{it},U_{is})=-\Var(U_{it})/T$ for $t\neq s$.
+
+\paragraph{Implication for the fold-purity discussion.}
+Global within demeaning does create mechanical correlation between training-period within residuals and held-out shocks, but the strength of this correlation vanishes with $T$.
+This is why, in the large-$T$ framework used for our asymptotic results, applying the within filter prior to fold construction does not undo the intended time-block separation for nuisance learning.
+If one nevertheless wants exact fold purity in finite samples, Section \ref{sec:estimation} describes a fold-specific demeaning variant that computes unit means using only the training periods for each fold.
+
+\subsection{A.2 Proof sketch for Theorem \ref{thm:V} (variance consistency)}
+
+Write the influence function as $\varphi_{it}=-J_0^{-1}\psi_{it}$ with $\psi_{it}=\psi(\cdot,\theta_0,\eta_0)$.
+Under the conditions of Theorem \ref{thm:an}, a law of large numbers implies $\hat J\plim J_0$.
+Moreover, cross-fitting plus moment bounds imply that replacing $\psi_{it}$ by $\hat\psi_{it}$ is asymptotically negligible in the cluster sums:
+\[
+\sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it} = \sum_{t\in\mathcal{T}_{\mathrm{use}}} \psi_{it} + o_p(\sqrt{N}).
+\]
+Define $\Psi_i := \sum_{t\in\mathcal{T}_{\mathrm{use}}} \psi_{it}$ and $\hat\Psi_i := \sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it}$.
+By a law of large numbers for independent clusters, $(1/N)\sum_{i=1}^N \hat\Psi_i^2 \plim \E[\Psi_i^2]$.
+Under Theorem \ref{thm:an}, $\E[\Psi_i]=0$; under Corollary \ref{cor:nickell}, $\E[\Psi_i]=(T-L_\ast)M(\theta_0,\eta_0)=O(1)$, which does not affect the scaling of $\E[\Psi_i^2]$ and hence does not alter the consistency argument for $\hat V$.
+Note that $S_i = (T-L_\ast)^{-1}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it} = -J_0^{-1}(T-L_\ast)^{-1}\Psi_i$, so
+\[
+\Var(\Psi_i) = (T-L_\ast)^2 J_0^2 \Var(S_i) = (T-L_\ast)^2 J_0^2 \Omega,
+\]
+where $\Omega = \Var(S_i)$ as in Theorem \ref{thm:an}.
+Since the effective sample size for inference is $N$ (with $T$ entering through within-unit aggregation), and $n = N(T-L_\ast)$, we have
+\[
+\frac{1}{n^2}\sum_{i=1}^N \hat\Psi_i^2
+=
+\frac{1}{N^2(T-L_\ast)^2}\sum_{i=1}^N \hat\Psi_i^2
+\plim
+\frac{1}{N(T-L_\ast)^2}\Var(\Psi_i)
+=
+\frac{J_0^2}{N}\Omega.
+\]
+Therefore, $\hat V = \hat J^{-2} \cdot (1/n^2)\sum_{i=1}^N \hat\Psi_i^2 \plim J_0^{-2} \cdot (J_0^2\Omega/N) = \Omega/N$ by Slutsky's theorem.
+
+\subsection{\texorpdfstring{A.3 Joint-score extension for $(\rho_0,\theta_0)$}{A.3 Joint-score extension for (rho0, theta0)}}
+
+The main text treats inference for $\theta_0$ with the dynamic regressor absorbed into the nuisance set $W_{it}$.
+Here we record a joint-score approach for estimating $(\rho_0,\theta_0)$ simultaneously.
+
+Let $Z_{it}:=(\ddot Y_{i,t-1},\ddot D_{it})\in\R^2$ and define a nuisance regression
+\[
+m_{Z,0}(W_{it}) := \E[Z_{it}\mid W_{it}],
+\qquad
+\ell_{0}(W_{it}) := \E[\ddot Y_{it}\mid W_{it}],
+\]
+where now $W_{it}$ may exclude $\ddot Y_{i,t-1}$ (e.g., $W_{it}=X_{it}$ or richer lags).
+Define residuals
+\[
+\tilde Z_{it} := Z_{it}-m_{Z,0}(W_{it}),
+\qquad
+\tilde Y_{it} := \ddot Y_{it}-\ell_{0}(W_{it}).
+\]
+Then the target vector $\beta_0:=(\rho_0,\theta_0)$ solves the orthogonal moment condition
+\[
+\E\Big[\tilde Z_{it}\big(\tilde Y_{it}-\tilde Z_{it}'\beta_0\big)\Big]=0.
+\]
+With cross-fitted estimates $(\hat m_Z,\hat \ell)$, one obtains the DML estimator
+\[
+\hat\beta
+=
+\left(\frac{1}{n}\sum \hat{\tilde Z}_{it}\hat{\tilde Z}_{it}'\right)^{-1}
+\left(\frac{1}{n}\sum \hat{\tilde Z}_{it}\hat{\tilde Y}_{it}\right),
+\]
+and inference can proceed using a cluster-robust sandwich variance estimator.
+The orthogonality logic and product-rate conditions extend to the vector case with standard modifications.
+
+\paragraph{Nickell bias in the joint score.}
+Because $Z_{it}$ contains the within-demeaned lagged outcome $\ddot Y_{i,t-1}$, within demeaning typically induces $\E[\ddot U_{it}\mid Z_{it},W_{it}]\neq 0$ in finite samples (Nickell bias).
+Thus, the joint-score formulation does not make the dynamic regressor exogenous; it only makes the moment condition orthogonal to first-stage (nuisance) estimation error.
+Allowing $W_{it}$ to exclude $\ddot Y_{i,t-1}$ may be convenient for nuisance modeling, but it does not remove the within-induced correlation between $\ddot Y_{i,t-1}$ and $\ddot U_{it}$.
+
+For $\sqrt{N}$ inference on $\beta_0=(\rho_0,\theta_0)$ in the large-$N$, large-$T$ regime, one can impose the vector analogue of Assumption \ref{ass:nickell}:
+when $Z_{it}$ includes $\ddot Y_{i,t-1}$,
+\[
+\E[\ddot U_{it}\mid Z_{it}, W_{it}] = r_{it,T}
+\quad\text{with}\quad
+\|r_{it,T}\|_2 \le C/T
+\quad\text{and}\quad
+\sqrt{N}/T\to 0.
+\]
+This implies the induced violation of the joint moment condition enters at Nickell order $1/T$ and is $o(N^{-1/2})$, so it is asymptotically negligible for inference (cf.\ Corollary \ref{cor:nickell}).
+When $T$ is small, additional bias correction or moment-based dynamic panel methods are needed for reliable inference on $\rho_0$.
+
+\subsection{A.4 Detailed Simulation Results}
+
+Table \ref{tab:sim_grid_detailed} reports detailed simulation results for all scenarios and methods, including bias, RMSE, empirical standard deviation, mean standard error, coverage, and size over $R=200$ Monte Carlo replications.
+
+\begin{table}[p]
+\centering
+\caption{Detailed Monte Carlo results: bias, RMSE, empirical standard deviation (Emp. SD), mean standard error (Mean SE), coverage of 95\% confidence intervals, and size (fraction of replications with valid standard errors) over $R=200$ replications.}
+\label{tab:sim_grid_detailed}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{adjustbox}{max width=\textwidth,max height=0.4\textheight}
+\input{tables/sim_grid_results_detailed.tex}
+\end{adjustbox}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} All methods use unit-clustered robust standard errors. DML uses blocked-time cross-fitting with $K=4$ folds. Coverage and size marked as ``--'' indicate standard errors were not available or invalid.
+\end{minipage}
+\end{table}
+
+\subsection{A.5 Simulation Inference Diagnostics}
+
+Table \ref{tab:sim_inference_diagnostics} reports SE ratios (mean reported SE divided by empirical SD) for the simulation grid.
+
+\input{tables/sim_inference_diagnostics.tex}
+
+\subsection{\texorpdfstring{A.6 Scaling Experiment: Growing $T$ and Buffers $B_T$}{A.6 Scaling Experiment: Growing T and Buffers B\_T}}
+
+To better align Monte Carlo evidence with Assumption \ref{ass:asymptotic} (where $T\to\infty$ and $B_T\to\infty$ with $B_T/T\to 0$), we run auxiliary experiments that vary $T$ and compare blocked-time DML under buffer rules that grow with $T$ (e.g., $B_T=\lceil\log T\rceil$ and $B_T=\lfloor\sqrt{T}\rfloor$). We report extended diagnostics (bias, RMSE, SD vs.\ mean SE, t-statistics, and invalid counts) to distinguish bias-driven undercoverage from variance mis-scaling.
+
+\paragraph{Main nonlinear DGP with Lasso.}
+\begin{table}[p]
+\centering
+\caption{Scaling experiment (nonlinear DGP + Lasso): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_t_buffer_scaling_coverage.pdf}{%
+\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Coverage versus $T$ for growing buffer rules (nonlinear DGP + Lasso).}
+\label{fig:sim_t_buffer_coverage}
+\end{figure}
+
+\paragraph{Stationary burn-in check (nonlinear DGP + Lasso).}
+\begin{table}[p]
+\centering
+\caption{Scaling experiment with burn-in (nonlinear DGP + Lasso): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling_burnin}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_nonlinear_burnin.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_nonlinear_burnin.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_nonlinear\_burnin.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_t_buffer_scaling_nonlinear_burnin_coverage.pdf}{%
+\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_nonlinear_burnin_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_nonlinear\_burnin\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Coverage versus $T$ with a burn-in of 200 periods (nonlinear DGP + Lasso).}
+\label{fig:sim_t_buffer_coverage_burnin}
+\end{figure}
+
+\paragraph{Explosive-regime stress test.}
+\begin{table}[p]
+\centering
+\caption{Burn-in stress test with original feedback (nonlinear DGP + Lasso).}
+\label{tab:sim_t_buffer_scaling_burnin_stress}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_nonlinear_burnin_stress.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_nonlinear_burnin_stress.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_nonlinear\_burnin\_stress.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_t_buffer_scaling_nonlinear_burnin_stress_coverage.pdf}{%
+\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_nonlinear_burnin_stress_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_nonlinear\_burnin\_stress\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Coverage under a burn-in in the explosive-regime stress test (nonlinear DGP + Lasso).}
+\label{fig:sim_t_buffer_coverage_burnin_stress}
+\end{figure}
+
+\paragraph{Oracle and OLS baselines (linear DGP).}
+\begin{table}[p]
+\centering
+\caption{Oracle nuisances (linear DGP): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling_oracle}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_oracle.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_oracle.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_oracle.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{table}[p]
+\centering
+\caption{OLS nuisances (linear DGP): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling_ols}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_ols.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_ols.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_ols.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\paragraph{ElasticNet baseline (nonlinear DGP).}
+\begin{table}[p]
+\centering
+\caption{ElasticNetCV nuisances (nonlinear DGP): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling_elasticnet}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_elasticnet.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_elasticnet.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_elasticnet.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\paragraph{GBM baseline (nonlinear DGP).}
+\begin{table}[p]
+\centering
+\caption{GBM nuisances (nonlinear DGP): extended diagnostics by $T$ and buffer rule.}
+\label{tab:sim_t_buffer_scaling_gbm}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_gbm.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_gbm.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_gbm.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_t_buffer_scaling_gbm_coverage.pdf}{%
+\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_gbm_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_gbm\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Coverage versus $T$ for growing buffer rules (nonlinear DGP + GBM).}
+\label{fig:sim_t_buffer_coverage_gbm}
+\end{figure}
+
+\paragraph{Difficulty ladder and $N$-scaling panel.}
+\begin{table}[p]
+\centering
+\caption{Difficulty ladder (nonlinear DGP + Lasso) across $\rho\in\{0.2,0.5,0.8\}$ and $\gamma\in\{1,2\}$.}
+\label{tab:sim_t_buffer_scaling_ladder}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_ladder.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_ladder.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_ladder.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_ladder_bias_coverage.pdf}{%
+\includegraphics[width=0.95\linewidth]{figures/sim_ladder_bias_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_ladder\_bias\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Difficulty ladder at $T=40$, $B=0$: coverage, bias, and SE/SD over $(\rho,\gamma)$ for OLS (linear DGP), Lasso (nonlinear), and GBM (nonlinear).}
+\label{fig:sim_ladder_bias_coverage}
+\end{figure}
+
+\begin{table}[p]
+\centering
+\caption{$N$-scaling panel (linear DGP + OLS) for $N\in\{200,500,1000\}$ and $T\in\{20,40,80\}$.}
+\label{tab:sim_t_buffer_scaling_nscale}
+\scriptsize
+\IfFileExists{tables/sim_t_buffer_scaling_nscale.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_t_buffer_scaling_nscale.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_t\_buffer\_scaling\_nscale.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\paragraph{Interpreting the linear $N$-scaling panel.}
+Table \ref{tab:sim_t_buffer_scaling_nscale} shows modest nonzero mean $t$-statistics at fixed $T$, especially when $T$ is small and $N$ is large.
+This is consistent with Nickell-order within-transformation bias of order $1/T$ when lagged outcomes enter the information set, which appears as an $O(\sqrt{N}/T)$ shift in the $\sqrt{N}$ expansion (Corollary \ref{cor:nickell}).
+
+\paragraph{Nonlinear $N$-scaling (Lasso/GBM).}
+\begin{table}[p]
+\centering
+\caption{Nonlinear $N$-scaling at $T=40$, $B=0$, $\rho=0.8$, $\gamma=2$: bias and coverage by learner.}
+\label{tab:sim_n_scaling_nonlinear}
+\scriptsize
+\IfFileExists{tables/sim_n_scaling_nonlinear.tex}{%
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/sim_n_scaling_nonlinear.tex}%
+\end{adjustbox}
+}{%
+\footnotesize (Table file \texttt{tables/sim\_n\_scaling\_nonlinear.tex} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\IfFileExists{figures/sim_n_scaling_nonlinear_bias_coverage.pdf}{%
+\includegraphics[width=0.85\linewidth]{figures/sim_n_scaling_nonlinear_bias_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_n\_scaling\_nonlinear\_bias\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Bias and coverage versus $N$ at $T=40$, $B=0$ for Lasso and GBM (nonlinear DGP).}
+\label{fig:sim_n_scaling_nonlinear_bias_coverage}
+\end{figure}
+
+\paragraph{Interpretation.}
+In the nonlinear DGP with Lasso (Table \ref{tab:sim_t_buffer_scaling}), coverage deteriorates as $T$ grows because bias does not shrink while SEs tighten: by $T\ge 20$ the mean $\hat\theta$ is far from $\theta_0$, the mean $t$-statistic is large, and coverage collapses. This points to nuisance misfit (a linear learner approximating nonlinear confounding), not a variance-scaling bug. The stationary burn-in check (Table \ref{tab:sim_t_buffer_scaling_burnin} and Figure \ref{fig:sim_t_buffer_coverage_burnin}) uses a stabilized feedback coefficient to ensure mixing; coverage still declines with $T$ (about 0.77 at $T=20$, 0.33 at $T=40$, 0.20 at $T=80$) despite small bias. In this burn-in design, the SE/SD ratios also fall sharply (e.g., from about 0.86 at $T=20$ to about 0.57 at $T=80$), indicating that variance underestimation is an important driver of the undercoverage rather than a transient-initialization artifact. The original feedback design with a long burn-in pushes the process into an explosive regime (Table \ref{tab:sim_t_buffer_scaling_burnin_stress} and Figure \ref{fig:sim_t_buffer_coverage_burnin_stress}); we include it only as a stress test illustrating how inference collapses when the DGP violates weak-dependence intuition. The oracle and OLS baselines (Tables \ref{tab:sim_t_buffer_scaling_oracle} and \ref{tab:sim_t_buffer_scaling_ols}) deliver stable SE/SD ratios near one and near-nominal coverage across $T$ and buffer rules, confirming the score and variance normalization. ElasticNet and GBM (Tables \ref{tab:sim_t_buffer_scaling_elasticnet} and \ref{tab:sim_t_buffer_scaling_gbm}) do not mitigate the bias-driven collapse in this high-persistence/high-confounding design; GBM in particular exhibits even larger bias at longer $T$. Table \ref{tab:sim_t_buffer_scaling_gbm} is run under the same nonlinear high-persistence/high-confounding DGP as the other scaling tables (as opposed to the separate explosive-regime burn-in stress test). The GBM bias $\approx 1.2$ cited in the nonlinear $N$-scaling discussion corresponds to $T=40$; it increases further to about $2.6$ by $T=80$, with essentially zero coverage. The extreme and non-monotone SE/SD ratios in the GBM table should therefore be read as part of the misspecification/failure-mode narrative: under severe nuisance misfit, the DML linearization and its variance estimator can behave erratically because the cross-fitted residuals and the estimated Jacobian inherit large approximation errors, unlike the oracle/OLS baselines. The difficulty ladder (Table \ref{tab:sim_t_buffer_scaling_ladder} and Figure \ref{fig:sim_ladder_bias_coverage}) shows undercoverage worsening with stronger dependence and confounding. The nonlinear $N$-scaling check (Table \ref{tab:sim_n_scaling_nonlinear} and Figure \ref{fig:sim_n_scaling_nonlinear_bias_coverage}) indicates bias is largely flat in $N$ (Lasso bias $\approx 0.15$, GBM bias $\approx 1.2$) while mean SE shrinks, reinforcing an approximation-driven interpretation.

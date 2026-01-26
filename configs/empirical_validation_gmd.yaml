@@ -1,0 +1,43 @@
+data_paths:
+  imf_shocks_dir: "data/raw/imf_shocks"
+  gmd_dir: "data/raw/gmd"
+  processed_dir: "data/processed"
+
+panel:
+  freq: "Q"          # "M" or "Q"
+  start: "2000-01-01"
+  end: "2022-12-31"
+  unit_col: "iso3"
+  time_col: "date"
+
+variables:
+  outcome_candidates:
+    - "real_gdp"
+    - "gdp"
+    - "cpi"
+    - "inflation"
+    - "ip"
+  outcome_transform: "diff_log"   # options: level, log, diff, diff_log
+  treatment_col: "mps"            # IMF shock column name in shocks file
+  controls_max_features: 300      # cap feature expansion
+
+dynamics:
+  y_lags: 1
+  x_lags: 1
+  w_d_lags: 1
+
+dml:
+  # Fast mode: fewer folds + lighter tuning for quicker laptop runs
+  k_folds: 4
+  lasso_cv: 3
+  lasso_n_alphas: 20
+  lasso_alpha_min: 1e-3
+  lasso_alpha_max: 1.0
+  lasso_max_iter: 1000
+  n_jobs: -1
+  hgb_max_iter: 50
+  reuse_demeaned: true
+
+runtime:
+  # Skip robustness to focus on main estimate speed
+  run_robustness: false

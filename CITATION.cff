@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the working paper."
+type: software
+title: "dml-dynamic-panel"
+authors:
+  - family-names: "Sneller"
+    given-names: "Lucas"
+repository-code: "https://github.com/lucas-ms1/dml-dynamic-panel"
+abstract: "Replication package for the working paper 'Double Machine Learning for Dynamic Panel Data: Inference in High-Dimensional Time Series'."
+keywords:
+  - double machine learning
+  - dynamic panel data
+  - cross-fitting
+  - time series
+license: "NOASSERTION"

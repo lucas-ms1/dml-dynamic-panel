@@ -1,0 +1,26 @@
+\begin{table}[ht]
+\centering
+\caption{Inference diagnostics: SE ratios (mean reported SE / empirical SD).}
+\label{tab:sim_inference_diagnostics}
+\small
+{
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{lcccc}
+\toprule
+Scenario & FE-OLS & Post-ML (Lasso) & Orthogonal-no-split (Lasso) & DML (Lasso) \\
+\midrule
+rho=0.0, p=50, nonlinear & 0.98 & 0.95 & 0.95 & 0.91 \\
+rho=0.5, p=50, nonlinear & 0.99 & 0.97 & 0.96 & 0.90 \\
+rho=0.8, p=50, nonlinear & 0.97 & 0.93 & 0.94 & 0.88 \\
+rho=0.4, p=200, nonlinear & 0.96 & 0.74 & 0.72 & 0.80 \\
+rho=0.4, p=50, linear & 1.03 & 0.97 & 1.01 & 0.98 \\
+rho=0.4, p=50, strong confound & 1.02 & 0.86 & 0.99 & 0.93 \\
+\bottomrule
+\end{tabular}
+}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} Entries show the ratio of mean reported standard error to empirical standard deviation across $R=200$ replications. Ratios less than 1 suggest SE underestimation (a likely driver of undercoverage). Entries marked as ``--'' indicate standard errors were not available or empirical SD was missing/zero.
+\end{minipage}
+\end{table}

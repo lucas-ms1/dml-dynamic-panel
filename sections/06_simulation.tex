@@ -1,0 +1,237 @@
+\section{Simulation Study}\label{sec:simulation}
+
+This section evaluates the finite-sample performance of the proposed blocked-time DML estimator across a full grid of dependence, dimensionality, and confounding scenarios.
+We compare four estimators that differ in orthogonality and sample splitting to isolate when those design choices matter for bias and inference.
+
+\subsection{Simulation Design}
+
+We simulate balanced panels with $N=200$ units and $T=8$ periods as a deliberately hard short-$T$ stress test.
+The main theoretical results in Section \ref{sec:theory} are stated for moderately large/growing $T$ with time-block separation, so this short-$T$ design is not meant to ``validate'' the asymptotics; it is meant to show what breaks first when $T$ is too small to support aggressive fold purging/buffering.
+The target parameter is $\theta_0=1.0$, representing the structural treatment effect in the partially linear dynamic panel model described in Section \ref{sec:model}.
+For each unit $i$, an unobserved fixed effect $\alpha_i$ is drawn once from a standard normal distribution and remains constant across time periods.
+
+The data-generating process follows:
+\begin{align}
+Y_{it} &= \rho Y_{i,t-1} + \theta_0 D_{it} + g(X_{it}) + \alpha_i + U_{it}, \\
+D_{it} &= h(X_{it}) + 0.3 Y_{i,t-1} + \gamma \alpha_i + V_{it},
+\end{align}
+where $(U_{it},V_{it})$ are i.i.d.\ standard normal errors, and the functions $g(\cdot)$ and $h(\cdot)$ control the strength and form of confounding.
+All estimators remove $\alpha_i$ using the global within transformation (demeaning by unit over all $t=1,\dots,T$), consistent with Algorithm 1; the fold-specific within-demeaning variant in Section \ref{sec:estimation} is not used in the reported simulation tables unless stated otherwise.
+
+The grid varies:
+\begin{itemize}
+\item \textbf{Serial dependence} $\rho \in \{0.0, 0.4, 0.5, 0.8\}$
+\item \textbf{Dimensionality} $p \in \{50, 200\}$
+\item \textbf{Confounding structure}: nonlinear vs.\ linear $g(\cdot)$ and $h(\cdot)$, and confounding strength $\gamma \in \{1.0, 2.0\}$
+\end{itemize}
+
+In nonlinear scenarios, $g(x) = 0.6\sin(z_1) + 0.2z_2$ and $h(x) = 0.8\tanh(z_1) + 0.3z_2^2$, where $z_1 = x'b/\sqrt{p}$ and $z_2 = x'c/\sqrt{p}$ for random coefficient vectors $(b,c)$.
+We also report a stress-test variant that adds thresholded interactions and higher-frequency components in $g(\cdot)$ and $h(\cdot)$ to induce learner mismatch.
+In linear scenarios, $g(\cdot)$ and $h(\cdot)$ are linear functions of the first few covariates.
+
+All estimators use blocked-time cross-fitting with $K=4$ folds (when applicable), where folds are constructed by splitting time periods into contiguous blocks.
+Because $T=8$ leaves little room for additional separation beyond the lag purge built into Algorithm 1, we set the additional buffer parameter to $B=0$ in the main grid.
+This does \emph{not} mean folds are unpurged: with lagged features, $B=0$ still implies an effective buffer of $B_\ast=L_\ast$ (Algorithm 1).
+We emphasize that $B=0$ is a short-$T$ stress-test/heuristic setting used here because growing buffers (e.g., $B=\lceil \log T\rceil$) would remove too much data when $T=8$.
+For theory-aligned evidence, Appendix A.6 varies $T$ and uses buffer sequences $B_T$ that grow with $T$ (e.g., $B_T=\lceil \log T\rceil$), directly exercising the asymptotic regime in Assumption \ref{ass:asymptotic}.
+We report $R=200$ Monte Carlo replications.
+We also evaluate buffer sensitivity at $B \in \{0,1,2\}$ for the high-dependence/high-confounding scenario ($\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$).
+
+\subsection{Estimators Compared}
+
+We compare four estimators that isolate the value of orthogonality and cross-fitting:
+\begin{itemize}
+\item \textbf{FE-OLS (baseline)}: Linear fixed-effects OLS with $(Y_{i,t-1}, D_{it}, X_{it})$ entering linearly.
+\item \textbf{Post-ML (non-orthogonal)}: Lasso post-selection OLS for $Y \sim D + W$, or RF residualization $Y-\hat Y(W)$ on $D$.
+\item \textbf{Orthogonal-no-split}: Partialling-out with nuisances trained on the full sample (no splitting).
+\item \textbf{DML (blocked-time cross-fitting)}: Algorithm 1 in Section \ref{sec:estimation} with $K=4$ folds and unit-clustered standard errors.
+\end{itemize}
+
+\subsection{Performance Metrics}
+
+For each method and scenario, we report bias, RMSE, empirical SD, mean SE, coverage, and size.
+Coverage and size are computed using unit-clustered robust standard errors, consistent with Section \ref{sec:theory}.
+
+\subsection{Main Results}
+
+Table \ref{tab:sim_grid} reports bias, RMSE, and coverage for the full grid; Table \ref{tab:sim_coverage_mcse} reports coverage with Monte Carlo standard errors (MCSE).
+The detailed metrics (bias, RMSE, empirical SD, mean SE, size) are reported in Appendix Table \ref{tab:sim_grid_detailed}.
+
+\begin{table}[ht]
+\centering
+\caption{Monte Carlo results across scenarios: bias, RMSE, and coverage of nominal 95\% confidence intervals. Scenarios vary serial dependence ($\rho$), dimensionality ($p$), and confounding structure (nonlinear vs.\ linear, strong vs.\ moderate).}
+\label{tab:sim_grid}
+\small
+{
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{0.95}
+\resizebox{\textwidth}{!}{\input{tables/sim_grid_results.tex}}
+}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} Entries show bias, RMSE, and coverage over $R=200$ replications.
+All methods use unit-clustered robust standard errors.
+DML uses blocked-time cross-fitting with $K=4$ folds.
+Coverage marked as ``--'' indicates standard errors were not available or invalid.
+\end{minipage}
+\end{table}
+
+Two patterns are most salient.
+First, inference without orthogonality and/or sample splitting can under-cover in high-dimensional nonlinear settings: for $\rho=0.4$, $p=200$, nonlinear, Post-ML coverage is $0.81$ and Orthogonal-no-split coverage is $0.74$, while DML coverage is $0.86$.
+Second, in moderate linear settings, orthogonality and cross-fitting improve coverage: for $\rho=0.4$, $p=50$, linear, $\gamma=1.0$, DML coverage is $0.90$ versus $0.77$ for Post-ML and $0.80$ for FE-OLS.
+Bias and RMSE follow a similar pattern in difficult regimes: in the high-dimensional nonlinear case ($\rho=0.4$, $p=200$), DML bias/RMSE are $0.015$ and $0.037$ versus $0.021$ and $0.041$ for Post-ML (and $-0.028$ and $0.046$ for Orthogonal-no-split).
+DML is not uniformly dominant: in easier designs without strong confounding (e.g., $\rho=0.0$, $p=50$, nonlinear), FE-OLS coverage is $0.94$ while DML coverage is $0.91$, reflecting the efficiency cost of sample splitting when the nuisance structure is simple.
+
+\begin{table}[ht]
+\centering
+\caption{Coverage with Monte Carlo standard errors (MCSE) for nominal 95\% confidence intervals. MCSE computed as $\sqrt{\text{coverage} \times (1-\text{coverage}) / R}$ where $R=200$.}
+\label{tab:sim_coverage_mcse}
+\small
+{
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\resizebox{\textwidth}{!}{\input{tables/sim_coverage_mcse.tex}}
+}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} Entries show coverage (MCSE in parentheses). MCSE quantifies simulation uncertainty in coverage estimates.
+\end{minipage}
+\end{table}
+
+\subsection{Coverage and Diagnostics}
+
+Figure \ref{fig:sim_coverage} plots coverage across the grid, and Figure \ref{fig:sim_bias_rmse} summarizes bias and RMSE.
+Appendix Table \ref{tab:sim_inference_diagnostics} reports SE ratios (mean reported SE divided by empirical SD).
+In high-dimensional nonlinear settings, SE ratios indicate underestimation for non-orthogonal methods; for $\rho=0.4$, $p=200$, nonlinear, the Post-ML SE ratio is $0.74$ while DML is $0.80$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/sim_coverage_plot.pdf}
+\caption{Empirical coverage of nominal 95\% confidence intervals by method and scenario. The horizontal dashed line indicates the nominal 95\% level.}
+\label{fig:sim_coverage}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/sim_bias_rmse_plot.pdf}
+\caption{Bias and RMSE by method and scenario. Left panel shows bias (deviation from true $\theta_0=1.0$); right panel shows RMSE.}
+\label{fig:sim_bias_rmse}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/sim_nuisance_mismatch_stress.pdf}
+\caption{Nuisance misspecification stress test. DML with blocked-time cross-fitting is evaluated under baseline nonlinear vs.\ stress nonlinear confounding. The stress DGP introduces thresholded interactions that challenge linear nuisance models.}
+\label{fig:sim_nuisance_mismatch}
+\end{figure}
+
+The stress-test highlights a practical lesson: orthogonal scores mitigate first-order bias, but poor nuisance fits can still leave meaningful bias and undercoverage in very short-$T$ settings. Flexible learners (RF, GBM) improve performance relative to Lasso under the stress DGP, but do not fully eliminate distortions, underscoring the value of comparing learners and monitoring nuisance fit diagnostics in applied work.
+
+\subsection{Failure Mode: When DML Does Not Save You}
+
+The scaling experiment in Appendix A.6 makes the boundary conditions explicit. As $T$ grows in the nonlinear DGP with a linear learner, coverage can collapse even though standard errors tighten: bias does not shrink with $T$, so $t$-statistics drift and coverage falls. This pattern indicates nuisance misspecification rather than a variance-scaling bug. The main lesson is crisp: orthogonality removes first-order sensitivity, but the product-rate conditions are still substantive and can fail when the nuisance learner class is misspecified. In that case, DML does not rescue inference; stronger or better-specified nuisance learning is required.
+Figure \ref{fig:sim_t_buffer_coverage_main} summarizes coverage versus $T$ under growing-buffer rules; Appendix A.6 reports the corresponding tables and extended diagnostics.
+
+\begin{figure}[ht]
+\centering
+\IfFileExists{figures/sim_t_buffer_scaling_coverage.pdf}{%
+\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_coverage.pdf}%
+}{%
+\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
+}
+\caption{Coverage versus $T$ for growing buffer rules in the scaling experiment (Appendix A.6).}
+\label{fig:sim_t_buffer_coverage_main}
+\end{figure}
+
+\subsection{Buffer Sensitivity}
+
+Table \ref{tab:sim_buffer_sensitivity} reports the buffer sensitivity experiment for $\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$ using DML with Lasso.
+Coverage declines from $0.78$ at $B=0$ to $0.67$ at $B=1$ and $0.61$ at $B=2$, reflecting the loss of effective training data at $T=8$ when buffer gaps remove two time blocks per fold.
+This is a short-$T$ tradeoff, not a general recommendation: with $T=8$, adding buffer periods can starve the nuisance learners, so enforcing more separation can reduce coverage even though it improves fold purity.
+In moderate/large $T$ panels, additional buffers are feasible and are part of the asymptotic guardrails (Section \ref{sec:theory}); Appendix A.6 illustrates that regime.
+
+\begin{table}[ht]
+\centering
+\caption{Buffer sensitivity for DML (Lasso) in the high-dependence/high-confounding scenario ($\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$). Results over $R=200$ replications.}
+\label{tab:sim_buffer_sensitivity}
+\small
+{
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\resizebox{\textwidth}{!}{\input{tables/sim_buffer_sensitivity.tex}}
+}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} $B$ is the \emph{additional} separation buffer in Algorithm 1; with lagged features, the effective buffer is $B_\ast=B+L_\ast$.
+\end{minipage}
+\end{table}
+
+\subsection{Empirical Validation}\label{sec:empirical_validation}
+
+This exercise is a sanity check: it demonstrates that the blocked-time cross-fitting and clustered-inference pipeline runs end-to-end on a real macro panel, and it motivates the standardized-shock scaling when raw units are unclear.
+The robustness grid across outcomes, lags, buffers, and learners is presented as specification discipline rather than a search for a single headline magnitude.
+
+We validate the estimator on a quarterly panel combining GMD macroeconomic outcomes with IMF monetary policy shocks.
+The treatment is the IMF shock series \texttt{mps} from \texttt{MP\_shocks\_11172025.csv}, and outcomes are GDP measures in log differences (diff\_log), interpreted as growth rates.
+The sample spans $N=20$ countries over $T=90$ quarters (2000--2022); after lag construction and missingness the panel is mildly unbalanced, with $n=1444$ usable country--quarter observations for the baseline specification.
+Because the raw unit of \texttt{mps} is not documented in the file headers, we report both raw-unit estimates and a standardized-shock scaling (specification S6), where coefficients can be read as effects per 1 standard deviation of the shock in the estimation sample.
+We estimate the blocked-time DML estimator with $K=4$ folds, a theory-aligned baseline buffer $B=\lceil \log T\rceil$ (here $B=5$), and lags $(y\_lags, x\_lags)=(1,1)$; we report $B=0$ (lag purge only) as a heuristic stress test and vary outcomes, lags, buffers, and learners.
+
+\begin{table}[ht]
+\centering
+\caption{Empirical validation baseline specification. The outcome is diff\_log \texttt{ngdp}, and the treatment is \texttt{mps}.}
+\label{tab:empirical_main}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/empirical_main_table.tex}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Empirical robustness grid across outcomes, lags, buffer periods, and learners.}
+\label{tab:empirical_robustness}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/empirical_robustness_table.tex}
+\end{adjustbox}
+\end{table}
+
+In the standardized-shock specification (S6), a one-standard-deviation increase in the IMF shock is associated with $\hat\theta=2.69\times 10^{-3}$ (SE $1.23\times 10^{-3}$, t-stat $2.19$) for quarterly diff\_log \texttt{ngdp}.
+The standard deviation used for standardization is $26.45$ in the estimation sample.
+Across the robustness grid, estimates remain small in magnitude and include sign changes across learners.
+
+This macro panel is a reasonable sanity check for the estimator because it sits in a regime where blocked-time cross-fitting with buffers is feasible ($T=90$), and it features serial dependence, high-dimensional controls, and potentially nonlinear confounding in policy transmission. The blocked-time cross-fitting design and unit-clustered inference are meant to be robust to within-country dependence and overfitting in the nuisance regressions; this setting directly exercises those mechanisms.
+
+At the same time, the exercise is not a definitive causal claim about monetary policy and it is not covered by the cross-sectional independence assumptions used in the main theorems if common time shocks induce residual cross-country dependence. The goal is to show that, in a realistic macro panel with a plausibly exogenous shock series and rich controls, the estimator yields stable inference that is not mechanically driven by the choice of learner, buffer, or lag structure. Small and unstable estimates across specifications are consistent with a limited-signal environment and highlight the importance of strong nuisance learning rather than providing a headline effect.
+
+\subsection{Relation to Legacy Single-Scenario Results}
+
+Table \ref{tab:sim} and Figure \ref{fig:sim_hist} report results from a simpler single-scenario design ($\rho=0.4$, $p=20$, $R=60$) used in earlier versions of this paper.
+
+\begin{table}[ht]
+\centering
+\caption{Monte Carlo summary for $\theta_0$ in a nonlinear dynamic panel (legacy single-scenario design: $\rho=0.4$, $p=20$, $R=60$).}
+\label{tab:sim}
+\small
+\input{tables/sim_results.tex}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} Entries report the Monte Carlo mean, standard deviation (sd), bias, and RMSE over $R=60$ replications. DML uses blocked-time cross-fitting with $K=4$ folds and unit-clustered standard errors.
+\end{minipage}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/sim_hist.pdf}
+\caption{Sampling distributions of estimators of $\theta_0$ across Monte Carlo replications (legacy single-scenario design: $\rho=0.4$, $p=20$).}
+\label{fig:sim_hist}
+\end{figure}
+
+The legacy results are qualitatively consistent with the expanded grid: naive plug-in approaches show modest bias, while cross-fitted DML estimators reduce bias and improve coverage in the difficult scenarios.
+
+\subsection{Reproducibility Note}
+
+The simulation runner records a run manifest (including seeds, configuration, and package versions) under \texttt{outputs/simulations/runs/}.
+The empirical validation grid writes an analogous manifest under \texttt{outputs/empirical\_validation/runs/}.
+These manifests document the exact configuration used to produce the tables and figures included in this section.

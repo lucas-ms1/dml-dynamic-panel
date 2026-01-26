@@ -1,0 +1,58 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{adjustbox}
+\usepackage{hyperref}
+\usepackage{mdframed}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\input{macros}
+
+\title{Double Machine Learning for Dynamic Panel Data: Inference in High-Dimensional Time Series}
+\author{Lucas Sneller}
+\date{\today}
+
+\begin{document}
+\maketitle
+\onehalfspacing
+
+\begin{abstract}
+Standard double machine learning (DML) theory is developed for i.i.d.\ data and does not directly fit dynamic panels with serial dependence.
+I develop a DML approach for inference on a treatment/policy coefficient in a partially linear dynamic panel with high-dimensional controls, where nuisance components are estimated using machine learning.
+I propose blocked-time cross-fitting with an optional time buffer to respect the panel's temporal structure, combined with a Neyman-orthogonal partialling-out score and a feasible unit-clustered variance estimator.
+Under cross-sectional independence and weak within-unit dependence, and under standard product-rate conditions for nuisance learning, I establish that the resulting estimator is asymptotically normal with $\sqrt{N}$ scaling and provide a feasible clustered variance estimator.
+Monte Carlo experiments illustrate when orthogonalization and cross-fitting improve bias and coverage relative to naive post-ML approaches, and where short-panel limitations can remain material.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Dynamic panel data; debiased ML; cross-fitting; high-dimensional covariates; structural inference; Lasso; random forests.
+
+\noindent\textbf{JEL:} C14; C23; C52.
+
+\vspace{1em}
+
+\input{sections/01_introduction}
+\input{sections/02_related_literature}
+\input{sections/03_model_assumptions}
+\input{sections/04_estimation}
+\input{sections/05_asymptotic_theory}
+\input{sections/06_simulation}
+\input{sections/07_conclusion}
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\appendix
+\input{appendix/appendix}
+
+\end{document}

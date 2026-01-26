@@ -1,0 +1,82 @@
+\section{Related Literature}\label{sec:related}
+
+This paper sits at the intersection of (i) dynamic panel data econometrics, (ii) semiparametric/nonparametric estimation for partially linear models, and (iii) modern high-dimensional and machine-learning-assisted inference.
+
+\subsection{Dynamic panel data and inference with unobserved heterogeneity}
+
+Dynamic panels with unit fixed effects are a classical workhorse for modeling persistence and adjustment dynamics.
+A central complication is the interaction between fixed effects and lagged dependent variables, which generates finite-$T$ bias under within transformations \citep{nickell1981bias}.
+A major line of research develops moment-based estimators that difference out fixed effects and use lagged levels (and related transformations) as instruments, with specification testing and practical guidance \citep{arellano1991some}.
+Extensions include alternative instrument constructions for error-components models and additional moment restrictions to improve finite-sample behavior \citep{arellano1995another, blundell1998initial}.
+These contributions define the baseline problem: inference on dynamic or policy parameters in panels must account for dependence and nuisance structure even before introducing modern high-dimensional controls.
+
+\subsection{Partially linear and semiparametric foundations}
+
+The model studied here is a partially linear dynamic panel in which the target parameter enters linearly while nuisance components may be unknown and nonlinear.
+Semiparametric partially linear regression and its orthogonalization logic have deep roots.
+In the i.i.d.\ setting, partialling-out ideas yield root-$n$ consistent estimation of the linear component while allowing flexible nuisance estimation \citep{robinson1988rootn}.
+This orthogonalization perspective is central to modern debiased/orthogonal-score approaches: the target estimator should be locally insensitive to nuisance perturbations, so that nuisance estimation error enters only at second order.
+
+\subsection{High-dimensional controls, regularization bias, and post-selection inference}
+
+A separate literature studies estimation and inference when the dimension of covariates is large relative to sample size, necessitating regularization (e.g., $\ell_1$-penalization).
+Regularization is effective for prediction but can induce bias that can distort naive Wald inference on low-dimensional parameters of interest.
+In the context of treatment effect and structural inference with high-dimensional controls, one influential approach uses orthogonal moment equations and careful selection/regularization to obtain valid inference on low-dimensional targets \citep{belloni2014inference}.
+This motivates the basic methodological requirement for our problem: we must decouple inference on the parameter of interest from bias introduced by high-dimensional nuisance learning.
+
+\subsection{Double/debiased machine learning and cross-fitting}
+
+Double/debiased machine learning (DML) provides a general recipe for valid inference on low-dimensional parameters in the presence of high-dimensional or nonparametric nuisance functions.
+The key ingredients are Neyman-orthogonal score construction and sample splitting with cross-fitting, which jointly mitigate regularization bias and overfitting effects \citep{chernozhukov2018dml}.
+The DML framework has been widely adopted in empirical work because it is modular with respect to the choice of ML learner while delivering asymptotically normal estimators under appropriate rates.
+
+Our paper adapts these ideas to a dynamic panel setting, where dependence and dynamics raise two practical issues.
+First, folds for cross-fitting must be chosen to respect serial dependence and the dynamic structure of the nuisance regressions.
+Second, the nuisance learning problems often resemble forecasting tasks (e.g., conditional mean estimation given lags), where time-series cross-validation and lag selection require special care in practice.
+For time series, validation should respect time ordering; naive i.i.d.\ cross-validation can be misleading.
+
+Table \ref{tab:comparison} summarizes how our approach differs from existing methods by comparing key methodological features across five strands of literature.
+The main differentiator is that we provide a complete framework that simultaneously handles (i) dynamic panel structure with fixed effects, (ii) high-dimensional or ML-based nuisance estimation, (iii) serial dependence through blocked-time cross-fitting, and (iv) feasible cluster-robust inference.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of methodological approaches to inference with high-dimensional controls}
+\label{tab:comparison}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+& \textbf{Setting} & \textbf{Dependence} & \textbf{Dynamic} & \textbf{Cross-fitting} & \textbf{Orthogonal} & \textbf{Feasible} \\
+& & \textbf{handled?} & \textbf{FE?} & \textbf{scheme?} & \textbf{score?} & \textbf{variance?} \\
+\midrule
+DML for i.i.d.\ settings & i.i.d. & No & No & i.i.d.\ random & Yes & Yes \\
+(Chernozhukov et al., 2018) & & & & folds & & \\
+\midrule
+DML for dependent time series & Time series & Yes & No & Time-blocked & Yes & Yes \\
+(emerging literature) & & (weak) & & folds & & \\
+\midrule
+High-dimensional/debiased & Cross-section & No & No & Not required & Yes & Yes \\
+for panels & or i.i.d. & & & (or i.i.d.\ folds) & & \\
+(Belloni et al., 2014) & & & & & & \\
+\midrule
+Dynamic panel inference & Panel & Yes & Yes & Not applicable & No & Yes \\
+(classic: Arellano-Bond, etc.) & & (weak) & & (no ML nuisance) & & \\
+\midrule
+\textbf{This paper} & \textbf{Panel} & \textbf{Yes} & \textbf{Yes} & \textbf{Blocked-time} & \textbf{Yes} & \textbf{Yes} \\
+& & \textbf{(weak)} & & \textbf{folds} & & \textbf{(cluster-robust)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+The table highlights that existing DML methods either assume i.i.d.\ observations (which fails in dynamic panels) or focus on time series without fixed effects (which omits the panel structure).
+Classical dynamic panel methods, while handling dependence and fixed effects, are not designed for ML-based nuisance estimation and do not employ orthogonal scores or cross-fitting.
+Our contribution is to combine these elements: we adapt the orthogonal score framework to dynamic panels, design cross-fitting that respects both serial dependence and unit clustering, and provide feasible variance estimation that accounts for the resulting dependence structure.
+This combination enables valid inference on dynamic causal parameters when nuisance functions are estimated with modern machine learning methods.
+
+\subsection{Positioning and incremental contribution}
+
+Relative to the dynamic panel literature, our focus is not on proposing yet another low-dimensional estimator of $\rho_0$ or $\theta_0$ under parametric nuisance structure.
+Instead, we study inference for a dynamic causal parameter in the presence of rich, potentially nonlinear confounding captured by high-dimensional controls.
+Relative to the DML literature, our emphasis is on an implementable orthogonal-score construction and cross-fitting scheme tailored to dynamic panels and time dependence.
+The goal is to provide a template that practitioners can use when they need (i) dynamic structure, (ii) fixed effects, and (iii) high-dimensional or ML-based nuisance adjustment, while preserving valid inference for the policy parameter of interest.
