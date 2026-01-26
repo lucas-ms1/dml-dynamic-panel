@@ -13,17 +13,18 @@ Requires a LaTeX distribution with `latexmk`.
 Create an environment and install dependencies:
 
 - `python -m venv .venv`
-- `./.venv/Scripts/python -m pip install -U pip`
-- `./.venv/Scripts/pip install -r requirements.txt`
+- Windows: `./.venv/Scripts/python -m pip install -U pip` and `./.venv/Scripts/pip install -r requirements.txt`
+- macOS/Linux: `./.venv/bin/python -m pip install -U pip` and `./.venv/bin/pip install -r requirements.txt`
 
 ### Simulations (Monte Carlo)
 Runs the main simulation study and writes paper-ready outputs to `tables/` and `figures/` (plus raw run artifacts under `outputs/`):
 
-- `./.venv/Scripts/python scripts/run_full_simulation_study.py`
+- Windows: `./.venv/Scripts/python scripts/run_full_simulation_study.py`
+- macOS/Linux: `./.venv/bin/python scripts/run_full_simulation_study.py`
 
 For options (grid choices, learners, checkpoints):
 
-- `./.venv/Scripts/python code/simulate_dml_dynamic_panel.py --help`
+- `python code/simulate_dml_dynamic_panel.py --help`
 
 ### Empirical validation (GMD + IMF shocks)
 This repo does not ship raw data. Place source files under:
@@ -33,7 +34,7 @@ This repo does not ship raw data. Place source files under:
 
 Then run:
 
-- `./.venv/Scripts/python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
+- `python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
 
 ## Project layout
 - `main.tex`: master file

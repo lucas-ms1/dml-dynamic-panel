@@ -10,13 +10,13 @@
 Create a Python environment and install dependencies:
 
 - `python -m venv .venv`
-- `./.venv/Scripts/python -m pip install -U pip`
-- `./.venv/Scripts/pip install -r requirements.txt`
+- Windows: `./.venv/Scripts/python -m pip install -U pip` and `./.venv/Scripts/pip install -r requirements.txt`
+- macOS/Linux: `./.venv/bin/python -m pip install -U pip` and `./.venv/bin/pip install -r requirements.txt`
 
 ## Reproduce paper tables/figures from simulations
 Runs the main simulation study (can take time depending on `R`, learners, and grid size):
 
-- `./.venv/Scripts/python scripts/run_full_simulation_study.py`
+- `python scripts/run_full_simulation_study.py`
 
 Raw run artifacts go to `outputs/simulations/…`. Paper-facing artifacts go to:
 - `tables/`
@@ -30,7 +30,7 @@ This repository intentionally does **not** commit raw/processed datasets.
    - `data/raw/imf_shocks/` (a `.xlsx` or `.csv` with an `mps` column; sheet auto-detection supported)
 2. Configure paths/options in `configs/empirical_validation_gmd.yaml`.
 3. Run:
-   - `./.venv/Scripts/python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
+   - `python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
 
 Outputs are written to `tables/` (and run logs/metadata under `outputs/empirical_validation/`).
 
@@ -38,4 +38,3 @@ Outputs are written to `tables/` (and run logs/metadata under `outputs/empirical
 Requires LaTeX + `latexmk`:
 
 - `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`
-
