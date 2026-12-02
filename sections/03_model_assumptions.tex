@@ -1,273 +1,143 @@
 \section{Model and Assumptions}\label{sec:model}
 
-\subsection{Panel setup and notation}
+\subsection{Panel setup and the treatment coefficient}
 
-\paragraph{Timing and conditioning.}
-All conditions and conditional expectations are understood with respect to information available at $(i,t)$, including histories of the outcome, treatment, and controls.
-We treat $D_{it}$ as contemporaneously determined in the baseline exposition and impose an explicit conditional orthogonality restriction on the within disturbance---a conditional mean independence condition of the form $\E[\ddot{U}_{it}\mid \ddot{D}_{it}, W_{it}]=0$---under which $\theta_0$ is identified by the residualized moment in \eqref{eq:orth_moment_target} (Assumption \ref{ass:exogeneity}).
-
-We observe a panel $\{(Y_{it},D_{it},X_{it}) : i=1,\dots,N;\ t=1,\dots,T\}$,
-where $Y_{it}\in\R$ is the outcome, $D_{it}\in\R$ is a scalar treatment/policy regressor, and $X_{it}\in\R^{p}$ is a potentially high-dimensional vector of controls (with $p$ possibly larger than $NT$).
-For each unit $i$, define the unit-specific time average $\bar{A}_i = T^{-1}\sum_{t=1}^T A_{it}$ and the within-transformed variable
-\[
-\ddot{A}_{it} := A_{it} - \bar{A}_i.
-\]
-We apply this demeaning for all $t=1,\dots,T$.
-The dynamic model in levels uses $t=2,\dots,T$ because it contains $Y_{i,t-1}$, while the DML estimator uses only times for which the full lag window entering $W_{it}$ exists: letting $L_\ast:=\max\{L_y,L_d,L_x\}$, the usable time index set is $\mathcal{T}_{\mathrm{use}}:=\{L_\ast+1,\dots,T\}$.
-Using a restricted mean over $t\in\mathcal{T}_{\mathrm{use}}$ (with normalization $(T-L_\ast)^{-1}$) instead would only change the within transformation by $O(1/T)$ and does not affect the large-$T$ asymptotic arguments.
-We use within transformation primarily to remove unit fixed effects, while allowing flexible nuisance adjustment via machine learning.
-
-Throughout, we focus on inference for a low-dimensional structural parameter (the treatment effect), while treating high-dimensional functions of $X_{it}$ and other conditional expectations as nuisance objects.
-To keep exposition tight, the main theory is stated for a balanced panel and $T\ge 3$.
-In applications the panel can be unbalanced due to missingness; our implementation computes within means using the available periods for each unit and reports the resulting usable $n$ after lag construction and missingness.
-Section \ref{sec:conclusion} discusses extensions and caveats for unbalancedness.
-
-\subsection{Partially linear dynamic panel model}
-
-The structural model is a partially linear dynamic panel with unit effects:
+We observe a balanced panel $\{(Y_{it},D_{it},X_{it}):i=1,\ldots,N,\ t=1,\ldots,T\}$. The outcome and treatment are scalar and $X_{it}$ may be high dimensional. Consider the dynamic levels equation
 \begin{equation}\label{eq:model_levels}
-Y_{it}
-=
-\rho_0 Y_{i,t-1} + \theta_0 D_{it} + g_0(X_{it}) + \alpha_i + U_{it},
-\qquad i=1,\dots,N,\ t=2,\dots,T,
+ Y_{it}=\rho_0 Y_{i,t-1}+\theta_0 D_{it}+g_0(X_{it})+\alpha_i+U_{it},
+ \qquad t=2,\ldots,T .
 \end{equation}
-where $\alpha_i$ is an unobserved time-invariant effect, $U_{it}$ is an idiosyncratic disturbance, and $g_0(\cdot)$ is an unknown (possibly nonlinear) function.
-The parameter of interest is $\theta_0$, which can be interpreted as a structural parameter (or, under additional sequential ignorability conditions, a causal effect) as discussed below.
+The parameter of interest is the contemporaneous treatment coefficient $\theta_0$. The lag coefficient $\rho_0$ enters the outcome regression and can be unknown. An intervention interpretation also requires a design that justifies the treatment assignment and the structural equation.
 
-\paragraph{Target parameter choice (what we estimate).}
-In the main text we target $\theta_0$ only and treat the dynamic component $\rho_0 Y_{i,t-1}$ as part of the high-dimensional information set $W_{it}$ rather than an estimand.
-This keeps the partially linear score focused on the treatment effect and avoids bundling finite-$T$ bias corrections for $\rho_0$ into the construction of the score for $\theta_0$.
-Lagged outcomes enter $W_{it}$ and are flexibly controlled for by the nuisance learners; joint estimation of $(\rho_0,\theta_0)$ is feasible as an extension (Section \ref{sec:estimation}), but it is not the focus of the main results.
-
-Applying within transformation to \eqref{eq:model_levels} yields
-\begin{equation}\label{eq:model_within}
-\ddot{Y}_{it}
-=
-\rho_0 \ddot{Y}_{i,t-1} + \theta_0 \ddot{D}_{it} + \ddot{g}_0(X_{it}) + \ddot{U}_{it},
-\qquad t=2,\dots,T,
-\end{equation}
-where $\ddot{g}_0(X_{it}) := g_0(X_{it}) - T^{-1}\sum_{s=1}^T g_0(X_{is})$ and analogously for $\ddot{U}_{it}$.
-Equation \eqref{eq:model_within} removes the fixed effect but introduces the usual dynamic panel complication: $\ddot{Y}_{i,t-1}$ can be correlated with $\ddot{U}_{it}$ in finite samples, producing the classic Nickell bias when $T$ is small \citep{nickell1981bias}.
-Moreover, this within-induced endogeneity is not confined to inference on $\rho_0$: if $\ddot{Y}_{i,t-1}$ is included in $W_{it}$, it can violate the conditional mean restriction used to identify $\theta_0$ unless the resulting contamination is asymptotically negligible for the $\theta_0$ moment.
-Our theoretical development is therefore framed under large-$N$, large-$T$ asymptotics in which Nickell-type correlations vanish fast enough that their impact on $\hat\theta$ is $o(N^{-1/2})$ (see Assumption \ref{ass:nickell} and Corollary \ref{cor:nickell} below).
-Section \ref{sec:conclusion} discusses how the orthogonal-score approach here can be combined with moment-based dynamic panel methods for short panels.
-
-\subsection{Identification target via orthogonal moments}
-
-The DML construction proceeds by rewriting the within-transformed model as a partially linear regression in which the treatment effect is identified by an orthogonal (Neyman-orthogonal) moment.
-For intuition, define a generic information set $W_{it}$ that collects the observables used for nuisance adjustment.
-A convenient choice is
+Let $A_i$ denote the time-invariant unit type, including $\alpha_i$, and write the raw history used by the learner as
 \[
-W_{it} := \big(\ddot{Y}_{i,t-1:t-L_y},\ \ddot{D}_{i,t-1:t-L_d},\ \ddot{X}_{i,t:t-L_x}\big),
+ H_{it}=(Y_{i,t-1:t-L_y},D_{i,t-1:t-L_d},X_{i,t:t-L_x}).
 \]
-where $L_y,L_d,L_x\ge 1$ are lag depths (with baseline $L_y=L_d=L_x=1$) and $\ddot{X}_{i,t:t-L_x}$ includes contemporaneous $X_{it}$ and its lags.
-Richer lag structures or transformations can be included.
-Including treatment and covariate histories is important in dynamic settings: persistence in $D_{it}$ and time-varying confounding can make lagged determinants of $D_{it}$ and $Y_{it}$ predictive of current outcomes, so omitting histories from $W_{it}$ risks omitted-history bias in the nuisance regressions.
-Let
-\[
-\ell_{0}(W_{it}) := \E[\ddot{Y}_{it}\mid W_{it}],\qquad
-m_{0}(W_{it}) := \E[\ddot{D}_{it}\mid W_{it}],
-\]
-and define residualized variables
-\[
-\tilde{Y}_{it} := \ddot{Y}_{it} - \ell_{0}(W_{it}),\qquad
-\tilde{D}_{it} := \ddot{D}_{it} - m_{0}(W_{it}).
-\]
-Under Assumption \ref{ass:exogeneity}, the target parameter $\theta_0$ is characterized by the orthogonality condition
-\begin{equation}\label{eq:orth_moment_target}
-\E\big[ \tilde{D}_{it}\,(\tilde{Y}_{it} - \theta_0 \tilde{D}_{it}) \big] = 0.
-\end{equation}
-Lemma \ref{lem:identification} shows that this moment follows from the identification restriction in Assumption \ref{ass:exogeneity} and, together with overlap (Assumption \ref{ass:overlap}), uniquely pins down $\theta_0$.
-When $W_{it}$ contains within-demeaned lagged outcomes such as $\ddot Y_{i,t-1}$, the conditional mean restriction in Assumption \ref{ass:exogeneity} can fail at fixed $T$ due to Nickell-type correlation; Assumption \ref{ass:nickell} allows an $O(1/T)$ remainder, which implies \eqref{eq:orth_moment_target} holds only approximately but is still sufficient for $\sqrt{N}$ inference when $\sqrt{N}/T\to 0$ (Corollary \ref{cor:nickell}).
-The corresponding partialling-out score is
-$
-\psi\big((Y_{it},D_{it},X_{it}),\theta,\eta\big)
-=
-\tilde D_{it}(m)\big(\tilde Y_{it}(\ell)-\theta\,\tilde D_{it}(m)\big)
-$
-with $\eta=(\ell,m)$ and $\tilde Y_{it}(\ell):=\ddot Y_{it}-\ell(W_{it})$, $\tilde D_{it}(m):=\ddot D_{it}-m(W_{it})$.
-At $(\theta_0,\eta_0)$ it is Neyman-orthogonal: small perturbations of $(\ell,m)$ have no first-order effect on the moment, so nuisance estimation error enters only at second order \citep{chernozhukov2018dml}.
+With $L_\ast=\max\{L_y,L_d,L_x\}$ fixed, the usable dates are $\mathcal T_{\rm use}=\{L_\ast+1,\ldots,T\}$. A history can omit unused regressors, but the identification argument for \eqref{eq:model_levels} requires that the lagged outcome and $g_0(X_{it})$ be accounted for. The theory concerns balanced panels. With missing dates the implementation reports the number of scored records, and further sampling conditions would be needed to justify its standard errors.
 
-\paragraph{Interpretation of $\theta_0$.}
-Assumption \ref{ass:exogeneity} imposes conditional mean independence of the within disturbance given $(\ddot{D}_{it},W_{it})$, which, together with overlap (Assumption \ref{ass:overlap}), identifies $\theta_0$ via Lemma \ref{lem:identification}.
-In the absence of additional causal restrictions, $\theta_0$ should be interpreted as a structural parameter characterizing the linear relationship between $\ddot{D}_{it}$ and $\ddot{Y}_{it}$ after controlling for $W_{it}$ via the nuisance functions.
-When $D_{it}$ is chosen in response to within-period shocks to $Y_{it}$ that are not captured by $W_{it}$, the conditional mean independence restriction fails; in such cases, the framework should be combined with external instruments or policy discontinuities, replacing the partialling-out score with an orthogonal IV score.
-
-\begin{estimatorrecipe}
-\noindent\textbf{Interpretation of $\theta_0$: causal vs.\ structural.}
-The notation and estimators are the same, but the language changes with assumptions:
-\begin{itemize}
-  \item \textbf{Causal interpretation (when we use causal language).} We assume a level-\emph{strict} exogeneity / ignorability primitive that is strong enough to survive the within transformation: conditional on the unit effect $\alpha_i$ and a sufficiently rich history $H_{it}$ (chosen so that $W_{it}$ is a function of $H_{it}$), the entire treatment path is mean-independent of the contemporaneous disturbance, so that the reduced-form restriction in Assumption \ref{ass:exogeneity} holds after demeaning. In dynamic panels where $W_{it}$ contains within-demeaned lagged outcomes, within demeaning can still induce Nickell-type violations at fixed $T$; we therefore rely on the approximate orthogonality regime in Assumption \ref{ass:nickell} (and $\sqrt{N}/T\to 0$) when giving $\theta_0$ a causal interpretation.
-  \item \textbf{Structural interpretation (baseline).} Without sequential ignorability, $\theta_0$ is a structural association: a partialling-out coefficient in the dynamic panel model after controlling flexibly for $W_{it}$ and fixed effects.
-  \item \textbf{What this framework does not solve.} Endogenous policy/treatment choice, simultaneity between $D_{it}$ and $Y_{it}$ within period, measurement error in $D_{it}$ or $Y_{it}$, and macro common shocks that jointly move $D_{it}$ and $Y_{it}$. Addressing these requires additional design features (e.g., instruments, discontinuities, or external shocks).
-\end{itemize}
-\end{estimatorrecipe}
-
-\subsection{Assumptions}
-
-We state assumptions in a form that supports high-level theory and guides implementation.
-
-\begin{definition}[Effective sample size]
-Let $L_\ast:=\max\{L_y,L_d,L_x\}$ denote the maximum lag depth used in the feature vector $W_{it}$ (treated as fixed for asymptotics).
-Let $n := N(T-L_\ast)$ denote the number of usable observations for $t\in\mathcal{T}_{\mathrm{use}}=\{L_\ast+1,\dots,T\}$.
-In unbalanced panels (due to missingness), a natural analog is $n:=\sum_{i=1}^N |\mathcal{T}_{i,\mathrm{use}}|$, the total number of unit--time observations remaining after lag construction and missingness; our empirical tables report this $n$.
+\begin{definition}[Number of scored observations]
+Write $M=T-L_\ast$, $n=NM$, and $P_T f=M^{-1}\sum_{t\in\mathcal T_{\rm use}}\E[f_{it}]$. The expectation includes the law of the unit type. Each usable record is scored once.
 \end{definition}
 
-\begin{assumption}[Asymptotic regime]\label{ass:asymptotic}
-We consider a large-$N$ asymptotic framework where $N\to\infty$ and $T\to\infty$ (large-$N$, large-$T$ panel regime).
-The number of folds $K$ is fixed.
-Let $L_\ast$ be as in Definition 1 (treated as fixed for asymptotics).
-For the blocked-time fold construction with buffer, we introduce an additional separation buffer length $B_T \ge 0$ (an integer that may depend on $T$) satisfying:
-\begin{itemize}
-\item $B_T \to \infty$ as $T \to \infty$, and
-\item $B_T / T \to 0$ as $T \to \infty$.
-\end{itemize}
-Define the \emph{effective} buffer used to construct training and buffer sets as
+\subsection{The population moment and identification}
+
+Define the oracle regressions on the scale of the observed outcome and treatment,
 \[
-B_{T,\ast}:=B_T+L_\ast,
+ \ell_0(H_{it},A_i)=\E[Y_{it}\mid H_{it},A_i],\qquad
+ m_0(H_{it},A_i)=\E[D_{it}\mid H_{it},A_i],\qquad
+ V_{it}=D_{it}-m_0(H_{it},A_i).
 \]
-so $B_{T,\ast}\to\infty$ and $B_{T,\ast}/T\to 0$ also hold when $L_\ast$ is fixed.
-This ensures the effective buffer grows slowly relative to $T$, so training and test blocks remain of order $T$.
-For the blocked-time fold construction to be well-defined, we require $T$ to be sufficiently large relative to $K$ and $B_{T,\ast}$ (e.g., $T\ge 2K + 2B_{T,\ast}$ ensures each fold contains at least 2 time periods after accounting for buffers).
-The case $B_T=0$ corresponds to ``no additional dependence buffer'' beyond the lag purge (i.e., $B_{T,\ast}=L_\ast$).
-Accommodating $B_T=0$ requires additional boundary arguments for the dependence control, so our main theory is stated for $B_T \to \infty$.
-Algorithm 1 therefore defaults to a growing buffer rule such as $B=\lceil \log T\rceil$, while allowing $B=0$ only as a short-$T$ stress-test/heuristic setting that we study in simulations.
-\paragraph{Additional growth for within-demeaned lagged outcomes.}
-When the information set $W_{it}$ includes within-demeaned lagged outcomes (e.g., $\ddot Y_{i,t-1}$), we additionally require $\sqrt{N}/T \to 0$ to make Nickell-type contamination asymptotically negligible for $\sqrt{N}$ inference on $\theta_0$; see Assumption \ref{ass:nickell}.
+Conditioning on $A_i$ defines a population benchmark. The implementation uses training-period unit means and pooled nuisance fits. Section \ref{sec:estimation} gives the exact expression that connects those fits to this benchmark.
+
+\begin{assumption}[Timing and structural identification]\label{ass:exogeneity}
+Equation \eqref{eq:model_levels} holds, and $\rho_0Y_{i,t-1}+g_0(X_{it})+\alpha_i$ is measurable given $(H_{it},A_i)$. For exact structural inference assume $P_T[V_{it}U_{it}]=0$. A sufficient timing restriction is
+$\E[U_{it}\mid D_{it},H_{it},A_i]=\E[U_{it}\mid H_{it},A_i]$.
 \end{assumption}
 
-\paragraph{Practical alignment with the asymptotic regime.}
-Theorems in Section \ref{sec:theory} rely on $B_T \to \infty$ and weak serial dependence to make leakage across folds asymptotically negligible.
-In very short panels (e.g., $T=8$) nontrivial buffering can be infeasible, so short-$T$ results should be viewed as stress tests illustrating the tradeoff between fold purity and nuisance-learning precision rather than as evidence in favor of using no buffer in general.
-
-\begin{assumption}[Cross-sectional sampling and weak time dependence]\label{ass:dependence}
-Across units $i=1,\dots,N$, the panel processes
-\[
-\big\{(Y_{it},D_{it},X_{it},\alpha_i,U_{it})_{t=1}^T\big\}_{i=1}^N
-\]
-are independent and identically distributed.
-Within each unit $i$, the process $(Y_{it},D_{it},X_{it},U_{it})$ is strictly stationary in $t$ and exhibits weak serial dependence.
-Specifically, we assume $\alpha$-mixing (or $\beta$-mixing) with mixing coefficients $\alpha(j)$ (or $\beta(j)$) that satisfy $\sum_{j=1}^\infty j\,\alpha(j)^{1-2/q}<\infty$ (or analogous condition for $\beta$-mixing) for some $q>4$.
-Moreover, $\E[|U_{it}|^{q}]<\infty$ and $\E[\norm{X_{it}}^{q}]<\infty$ for some $q>4$.
-Under the buffer construction with $B_T$ as in Assumption \ref{ass:asymptotic}, we require that $\alpha(B_T) \to 0$ as $T \to \infty$, ensuring that dependence between observations separated by at least $B_T$ periods becomes negligible.
-\emph{Lag purge:} since the effective buffer is $B_{T,\ast}=B_T+L_\ast$ with fixed $L_\ast$, the same condition implies $\alpha(B_{T,\ast})\to 0$.
+\begin{assumption}[Residual treatment variation]\label{ass:overlap}
+There are constants $0<c<C<\infty$ such that $c\le Q_T:=P_T[V_{it}^2]\le C$ uniformly along the sequence of panels.
 \end{assumption}
 
-\begin{assumption}[Partially linear model and exogeneity]\label{ass:exogeneity}
-After within-demeaning, we maintain the following reduced-form partially linear representation for the within-transformed process (motivated by \eqref{eq:model_within} but not requiring an exact algebraic decomposition):
-\[
-\ddot{Y}_{it} = \theta_0 \ddot{D}_{it} + h_0(W_{it}) + \ddot{U}_{it},
-\]
-where $W_{it} := \big(\ddot{Y}_{i,t-1:t-L_y},\ \ddot{D}_{i,t-1:t-L_d},\ \ddot{X}_{i,t:t-L_x}\big)$ as defined in Algorithm 1 and $h_0(\cdot)$ is unknown.
-We impose the identification restriction (conditional mean independence / selection on observables for the within disturbance):
-\[
-\E[\ddot{U}_{it}\mid \ddot{D}_{it}, W_{it}] = 0 \quad \text{a.s.}
-\]
-Define
-\[
-\ell_{0}(W_{it}) := \E[\ddot{Y}_{it}\mid W_{it}],\qquad
-m_{0}(W_{it}) := \E[\ddot{D}_{it}\mid W_{it}],
-\]
-and the residualized variables
-\[
-\tilde{Y}_{it} := \ddot{Y}_{it} - \ell_{0}(W_{it}),\qquad
-\tilde{D}_{it} := \ddot{D}_{it} - m_{0}(W_{it}).
-\]
-This restriction implies $\E[\ddot{U}_{it}\tilde{D}_{it}\mid W_{it}]=0$ a.s., and $\E[\ddot{U}_{it}\mid W_{it}]=0$ follows by iterated expectations.
-Define the treatment equation
-\[
-\ddot{D}_{it} = m_{0}(W_{it}) + \ddot{V}_{it},
-\]
-with $\ddot{V}_{it}:=\tilde{D}_{it}$, so $\E[\ddot{V}_{it}\mid W_{it}]=0$ holds by definition.
-Under the restriction above, $\ell_{0}(W_{it}) = \theta_0 m_{0}(W_{it}) + h_0(W_{it})$, and Lemma \ref{lem:identification} shows that \eqref{eq:orth_moment_target} holds and, with Assumption \ref{ass:overlap}, identifies $\theta_0$.
-\end{assumption}
-
-\begin{assumption}[Nickell-type approximate orthogonality when $W_{it}$ includes $\ddot Y_{i,t-1}$]\label{ass:nickell}
-In dynamic panels, within demeaning typically induces $\mathrm{Corr}(\ddot Y_{i,t-1},\ddot U_{it})\neq 0$ in finite samples \citep{nickell1981bias,hahn2002asymptotically}.
-To allow for this while maintaining $\sqrt{N}$ inference on $\theta_0$, suppose that when $W_{it}$ includes within-demeaned lagged outcomes,
-\[
-\E[\ddot U_{it}\mid \ddot D_{it}, W_{it}] = r_{it,T}
-\]
-for some (possibly unknown) remainder $r_{it,T}$ satisfying $\|r_{it,T}\|_2 \le C/T$ uniformly in $t$ for a constant $C<\infty$, and that $\sqrt{N}/T\to 0$ as $N,T\to\infty$.
-\end{assumption}
-
-\begin{lemma}[Identification via partialling-out orthogonality]\label{lem:identification}
-Under Assumption \ref{ass:exogeneity}, the orthogonality condition \eqref{eq:orth_moment_target} holds at $\theta_0$.
-If Assumption \ref{ass:overlap} also holds, then $\theta_0$ is the unique solution to \eqref{eq:orth_moment_target} and satisfies $\theta_0=\E[\tilde{D}_{it}\tilde{Y}_{it}]/\E[\tilde{D}_{it}^2]$.
+\begin{lemma}[Projection and structural coefficient]\label{lem:identification}
+The oracle partialling-out moment
+\begin{equation}\label{eq:orth_moment_target}
+ P_T\!\left[V_{it}\{Y_{it}-\ell_0(H_{it},A_i)-\theta V_{it}\}\right]=0
+\end{equation}
+has a unique root $\theta_T$ under Assumption \ref{ass:overlap}. Define $b_T$ as the left side at $\theta_0$. Then $\theta_T-\theta_0=b_T/Q_T$. Under the levels equation and the measurability in Assumption \ref{ass:exogeneity}, $b_T=P_T[V_{it}U_{it}]$. In particular, the timing restriction in that assumption identifies $\theta_0$.
 \end{lemma}
 \begin{proof}
-From the within model, $\ddot{Y}_{it}=\theta_0\ddot{D}_{it}+h_0(W_{it})+\ddot{U}_{it}$.
-By definition, $\ell_0(W_{it})=\E[\ddot{Y}_{it}\mid W_{it}]$ and $m_0(W_{it})=\E[\ddot{D}_{it}\mid W_{it}]$, and Assumption \ref{ass:exogeneity} implies $\E[\ddot{U}_{it}\mid W_{it}]=0$.
-Hence $\ell_0(W_{it})=\theta_0 m_0(W_{it})+h_0(W_{it})$, so $\tilde{Y}_{it}-\theta_0\tilde{D}_{it}=\ddot{U}_{it}$.
-Then
-\[
-\E[\tilde{D}_{it}(\tilde{Y}_{it}-\theta_0\tilde{D}_{it})]=\E[\tilde{D}_{it}\ddot{U}_{it}]
-=\E\!\left[\E[\ddot{D}_{it}\ddot{U}_{it}\mid W_{it}]-m_0(W_{it})\E[\ddot{U}_{it}\mid W_{it}]\right]=0,
-\]
-where $\E[\ddot{D}_{it}\ddot{U}_{it}\mid W_{it}]=\E[\ddot{D}_{it}\E[\ddot{U}_{it}\mid \ddot{D}_{it},W_{it}]\mid W_{it}]=0$ by Assumption \ref{ass:exogeneity}.
-For uniqueness, $\E[\tilde{D}_{it}(\tilde{Y}_{it}-\theta\tilde{D}_{it})]=\E[\tilde{D}_{it}\tilde{Y}_{it}]-\theta\E[\tilde{D}_{it}^2]$ has slope $-\E[\tilde{D}_{it}^2]$, which is bounded away from zero by Assumption \ref{ass:overlap}.
+The left side is affine in $\theta$ with slope $-Q_T$. Subtracting the conditional expectation of \eqref{eq:model_levels} gives
+$Y_{it}-\ell_0-\theta_0 V_{it}=U_{it}-\E[U_{it}\mid H_{it},A_i]$.
+The last conditional expectation drops out after multiplication by $V_{it}$ and averaging. Conditional mean independence makes the remaining covariance zero by iterated expectations.
 \end{proof}
 
-\begin{remark}[From causal primitives to Assumption \ref{ass:exogeneity}]\label{rem:primitives_to_within}
-Assumption \ref{ass:exogeneity} is a reduced-form restriction on the within disturbance.
-Because within-demeaning replaces $(U_{it},D_{it},W_{it})$ by $(\ddot U_{it},\ddot D_{it},W_{it})$ and uses unit means computed over the full time path, the mapping from level assumptions to Assumption \ref{ass:exogeneity} is not automatic.
+\begin{assumption}[Approximate structural moment]\label{ass:nickell}
+As an alternative to exact structural identification, suppose a model-specific calculation bounds the total score drift by $|b_T|\le C/T$. For structural inference in this case assume $\sqrt n\,|b_T|\to0$. Since $L_\ast$ is fixed, $N/T\to0$ suffices under the stated bound.
+\end{assumption}
+The distinction matters when time averaging reduces the sampling error. An $O(1/T)$ upper bound must be established for the treatment score in the design under study. The finite-panel correlation of a lagged outcome with a demeaned shock does not give that bound for an arbitrary treatment assignment \citep{nickell1981bias,hahn2002asymptotically}. Here $b_T$ concerns the oracle in levels. Errors introduced by estimating fold-specific unit means enter the comparison with the feasible score in Assumption \ref{ass:nuisance}. A fixed violation of the treatment moment persists as $T$ grows.
 
-A sufficient (and standard) primitive is a \emph{strict exogeneity} condition in levels that conditions on the whole treatment path, for example
-\[
-\E[U_{it}\mid D_{i1:T},H_{iT},\alpha_i]=0\quad\text{for all }t,
-\]
-with $W_{it}$ measurable with respect to $H_{iT}$.
-This type of condition implies $\E[\ddot{U}_{it}\mid \ddot{D}_{it},W_{it}]=0$ after within transformation.
+\paragraph{What the within transformation removes.}
+For any variable or feature column $Z$, let $\bar Z_{i,k}$ be its mean on the training dates $\mathcal J_k$ of fold $k$, and put $Z_{it}^{(-k)}=Z_{it}-\bar Z_{i,k}$. Subtracting the average of the levels equations over those dates gives the exact identity
+\begin{equation}\label{eq:model_within}
+ Y_{it}^{(-k)}
+ =\rho_0\big(Y_{i,t-1}-\overline{Y_{-1}}_{i,k}\big)
+  +\theta_0 D_{it}^{(-k)}
+  +g_0(X_{it})-\overline{g_0(X)}_{i,k}
+  +U_{it}-\bar U_{i,k}.
+\end{equation}
+Here $\overline{Y_{-1}}_{i,k}$ averages the lag column at the training dates. For nonlinear $g_0$, its centered value need not be a function of $X_{it}-\bar X_{i,k}$ alone. Moreover, a lagged outcome can predict $\bar U_{i,k}$. Consequently the fixed effect drops out algebraically, while the coefficient selected by the feasible score still depends on the treatment assignment and on how accurately the two fitted regressions approximate their levels benchmarks.
 
-By contrast, a period-by-period sequential ignorability condition such as $\E[U_{it}\mid D_{it},H_{it},\alpha_i]=0$ may fail to imply Assumption \ref{ass:exogeneity} even when $L_y=0$, because $\ddot D_{it}$ and $W_{it}$ inherit dependence on the full time path through unit means.
-If one wants to rely on such weaker primitives, an additional large-$T$ approximation argument is needed to control the demeaning-induced dependence for all within-transformed regressors; the paper formalizes this type of $O(1/T)$ remainder only for within-demeaned lagged outcomes via Assumption \ref{ass:nickell}.
-\end{remark}
+\subsection{Sampling, separation, and first-stage accuracy}
 
-\begin{assumption}[Overlap / relevance]\label{ass:overlap}
-There exists $c>0$ such that
-\[
-\E\!\left[\tilde{D}_{it}^2\right] \ge c
-\quad\text{and}\quad
-\E\!\left[\tilde{D}_{it}^2 \mid W_{it}\right] \ge c \ \text{a.s.}
-\]
+\begin{assumption}[Asymptotic regime and time folds]\label{ass:asymptotic}
+$N,T\to\infty$. Partition $\mathcal T_{\rm use}$ into a fixed number $K\ge2$ of contiguous test blocks $\mathcal T_k$ of sizes $M_k=|\mathcal T_k|\asymp M$. Fit fold $k$ using dates at distance greater than $B_{T,\ast}=B_T+L_\ast$ from its test block. Assume $B_T\to\infty$, $B_T/T\to0$, and the quantitative separation condition in Assumption \ref{ass:dependence}. Each training sample then contains order $T$ dates per unit.
 \end{assumption}
 
-\begin{assumption}[Nuisance regularity and learnability]\label{ass:nuisance}
-The nuisance functions $\ell_{0}$ and $m_{0}$ belong to a function class that can be learned by ML methods in mean-square error.
-Let $\hat \ell^{(-k)}$ and $\hat m^{(-k)}$ be the cross-fitted ML estimators for fold $k$ defined in Algorithm 1 (Section \ref{sec:estimation}).
-They satisfy, for some deterministic sequences $\delta_{Y,n},\delta_{D,n}\to 0$,
+\begin{assumption}[Independent units and conditional absolute regularity]\label{ass:dependence}
+The complete unit histories, including $A_i$, are independent and identically distributed across $i$. Given its unit type, the raw time process $(Y_{it},D_{it},X_{it},U_{it})$ is stationary and absolutely regular. Let $\beta(j)$ be a deterministic uniform bound on its conditional absolute regularity coefficients, with total variation defined by $\sup_E|P(E)-Q(E)|$. For some $p=2+\epsilon>2$ assume
 \[
-\|\hat \ell^{(-k)} - \ell_{0}\|_{2} = O_p(\delta_{Y,n}),\qquad
-\|\hat m^{(-k)} - m_{0}\|_{2} = O_p(\delta_{D,n}),
+ \sum_{j\ge1}\beta(j)^{1-2/p}<\infty,\qquad KN\beta(B_T)\to0 .
 \]
-uniformly over folds $k=1,\dots,K$, where the $L_2$ norm is taken over the distribution of $W_{it}$.
-The product-rate condition is
+Use deterministic folds and buffers for the theorem. Randomness used in fitting is independent of the panel. Only training records, including their lag windows, may enter fold preprocessing and tuning.
+\end{assumption}
+The first condition controls covariance sums within one held-out history. The second pays for separating the held-out and training raw records across all $N$ units and $K$ folds. Conditioning on $A_i$ allows a permanent unit effect even when the unconditional levels series has persistent dependence.
+
+\begin{assumption}[Nuisance and demeaning errors]\label{ass:nuisance}
+For $h$ on the raw feature scale, define the actual predictions used to form residuals,
+\begin{equation}\label{eq:lifted_predictions}
+\begin{aligned}
+ \widehat L_{ik}(h)&=\bar Y_{i,k}+\hat\ell^{(-k)}(h-\bar H_{i,k}),\\
+ \widehat R_{ik}(h)&=\bar D_{i,k}+\hat m^{(-k)}(h-\bar H_{i,k}).
+\end{aligned}
+\end{equation}
+Here $\bar H_{i,k}$ averages each feature column, including its own lag index. For fold $k$, keep the training sample, the fitted functions, the learner randomness, and the unit types fixed. Evaluate at a fresh raw test history drawn from unit $i$'s conditional law given $A_i$, independently of training; denote this conditional norm by $\|\cdot\|_{s,*}$. Uniformly over units, dates in the held-out block, and the fixed set of folds, suppose
 \[
-\delta_{Y,n}\,\delta_{D,n} = o(n^{-1/2}).
+ \|\widehat L_{ik}(H)-\ell_0(H,A_i)\|_{2p,*}=O_p(r_Y),\qquad
+ \|\widehat R_{ik}(H)-m_0(H,A_i)\|_{2p,*}=O_p(r_D).
 \]
-These rates are understood to hold under the dependent-data setting (Assumption \ref{ass:dependence}), accounting for the fact that training samples within folds exhibit serial dependence.
+For deterministic $r_Y,r_D\to0$ and bounded $|\theta_T|$, require
+\begin{equation}\label{eq:combined_rate}
+ \sqrt n\, r_D(r_Y+|\theta_T|r_D)\ \longrightarrow\ 0 .
+\end{equation}
+Assume that $V_{it}$ and $E_{it}:=Y_{it}-\ell_0(H_{it},A_i)-\theta_T V_{it}$ have uniformly bounded conditional $2p$ moments given $A_i$.
 \end{assumption}
 
-\begin{remark}[Learnability under dependence is a high-level assumption]\label{rem:learnability}
-Assumption \ref{ass:nuisance} is stated at a high level: it isolates the estimator's requirements from the conditions under which a particular learner achieves those rates.
-For sparse linear learners (e.g., Lasso) under weak dependence, rate results are available under mixing or related dependence conditions; see, for example, \citet{wu2016performance} and \citet{basu2015regularized}.
-For nonlinear learners (e.g., trees/boosting), sharp $L_2$ rates under dependent sampling are less settled, so in those cases Assumption \ref{ass:nuisance} should be read as an explicit learnability requirement rather than an automatic guarantee.
+\begin{remark}[What the rates require]\label{rem:learnability}
+The norm in Assumption \ref{ass:nuisance} includes errors in the unit means, the shift in the inputs and the fitted functions. It can be demanding with many units, short training histories, or nonlinear regressions that do not survive centering. Predictive accuracy on demeaned training data alone does not verify it. Results for regularized linear learners under dependence give examples of first-stage analysis \citep{wu2016performance,basu2015regularized}. The stronger moment norms used here give a direct covariance bound for score differences under serial dependence. Section \ref{sec:theory} derives \eqref{eq:combined_rate} from the exact score expansion. In particular, if the outcome regression is known, a nonzero treatment coefficient still imposes a rate on $r_D^2$ \citep{chernozhukov2018dml}.
 \end{remark}
 
-\begin{remark}[Why product rates]
-The product-rate condition is standard in orthogonal-score estimation: it permits each nuisance to converge relatively slowly (as with regularized ML), while still making their combined impact on the target estimator asymptotically negligible because it enters at second order.
-\end{remark}
+\subsection{Identification in a dynamic treatment design}\label{sec:dynamic-treatment-identification}
 
-\paragraph{Remarks on Nickell bias and within-demeaning with lagged outcomes.}
-The estimator uses within-demeaning to remove fixed effects, and the information set $W_{it}$ includes the within-demeaned lagged outcome $\ddot{Y}_{i,t-1}$.
-In finite samples with small $T$, the correlation between $\ddot{Y}_{i,t-1}$ and $\ddot{U}_{it}$ can produce Nickell bias \citep{nickell1981bias}.
-Thus, even under sequential ignorability conditions stated in levels, Assumption \ref{ass:exogeneity} is not automatic once $W_{it}$ contains $\ddot{Y}_{i,t-1}$: conditioning on $W_{it}$ can inherit the within-induced endogeneity.
-Assumption \ref{ass:nickell} formalizes the regime we rely on when $\ddot Y_{i,t-1}$ is included in $W_{it}$: the induced violation of conditional mean independence enters the orthogonal score as a bias of order $1/T$, so $\sqrt{N}$-valid inference requires $\sqrt{N}/T\to 0$ (Corollary \ref{cor:nickell}).
-In very short panels ($T$ small and fixed), the method should be combined with moment-based dynamic panel techniques; see Section \ref{sec:conclusion} for discussion.
+\paragraph{A timing condition that permits treatment feedback.}
+Suppose $Y_{it}=s(A_i,H_{it})+\theta_0D_{it}+\varepsilon_{it}$, where $s$ may contain an unknown nonzero coefficient on $Y_{i,t-1}$. At each date suppose $D_{it}=m_0(H_{it},A_i)+v_{it}$, with $\E[v_{it}\mid A_i,H_{it}]=0$, $P_T[v_{it}^{2}]\geq c>0$, and $\E[\varepsilon_{it}\mid A_i,H_{it},v_{it}]=0$. One data-generating mechanism draws a fresh treatment innovation after observing the history and then draws an independent mean-zero outcome shock. Future treatments can depend on today's outcome. Iterated expectations give $\ell_0=s+\theta_0m_0$, $V_{it}=v_{it}$, and $b_T=P_T[v_{it}\varepsilon_{it}]=0$. Thus the moment identifies the contemporaneous structural coefficient, holding the pre-treatment history fixed. The assignment can depend on yesterday's outcome even though the new treatment innovation is orthogonal to today's disturbance.
 
-\subsection{Discussion}
+\paragraph{An estimable dynamic design.}
+For an explicit design let $H_{it}=Y_{i,t-1}$, let $A_i=(\alpha_i,d_i)$ be bounded and unobserved, and take
+\[
+ D_{it}=d_i+\pi H_{it}+v_{it},\qquad
+ Y_{it}=\alpha_i+\rho_0 H_{it}+\theta_0D_{it}+\varepsilon_{it}.
+\]
+Let $\pi,\rho_0,\theta_0$ be nonzero, $0<|\lambda|<1$ for $\lambda=\rho_0+\theta_0\pi$, and initialize in the conditional stationary distribution. The pairs $(v_{it},\varepsilon_{it})$ are i.i.d. across units and dates and independent of types, with independent centered bounded coordinates of positive variance. Take $\varepsilon_{it}$ uniform on a bounded interval. Each training set $J=\mathcal J_k$ is deterministic, $|J|\asymp T$, and the number of folds is fixed. For each fold use $W_{it}=H_{it}-\bar H_{iJ}$, with $\bar H_{iJ}=|J|^{-1}\sum_{s\in J}Y_{i,s-1}$. Fit the two pooled no-intercept regressions of $D_{is}-\bar D_{iJ}$ and $Y_{is}-\bar Y_{iJ}$ on $W_{is}$ for $s\in J$, giving slopes $\widehat\pi_k,\widehat\lambda_k$. Their raw-scale predictions are $\bar D_{iJ}+\widehat\pi_k W_{it}$ and $\bar Y_{iJ}+\widehat\lambda_k W_{it}$. The two fits use observed training data and require no knowledge of the structural or reduced-form slopes.
 
-Assumptions \ref{ass:asymptotic}, \ref{ass:dependence}, \ref{ass:exogeneity}, \ref{ass:overlap}, and \ref{ass:nuisance} formalize the environment we have in mind:
-a large panel with weak serial dependence and potentially very rich controls, where the treatment effect is identified by an orthogonal moment after residualizing both outcome and treatment on a (possibly high-dimensional) information set.
-The remaining task is to provide an explicit orthogonal score, a dependence-aware cross-fitting scheme, and feasible variance estimation.
-These are developed in Sections \ref{sec:estimation} and \ref{sec:theory}.
+With the true reduced-form slopes in these predictions, the test-date score at $\theta_0$ is exactly $(v_{it}-\bar v_{iJ})(\varepsilon_{it}-\bar\varepsilon_{iJ})$. Its expectation is zero for every $T$, since the two shock sequences are independent. For $t\notin J$ the negative expected derivative of the score is $\Var(v_{it})(1+1/|J|)>0$. This verifies the treatment target for this particular transformation even though $H_{it}$ contains a lagged outcome.
+
+The fitted regressions satisfy Assumption \ref{ass:nuisance} with
+\[
+ r_Y=r_D=\sqrt{\frac{\log(2N)}{T}} .
+\]
+Thus $N\{\log(2N)\}^2/T\to0$ suffices for \eqref{eq:combined_rate} in this design. The oracle scores $v_{it}\varepsilon_{it}$ are independent over dates, with normalized cluster variance $\Var(v_{it})\Var(\varepsilon_{it})>0$. Appendix \ref{app:dynamic_design} verifies the prediction, mixing and moment bounds, including the effect of fitting both slopes.
+
+\paragraph{Failure for the treatment coefficient.}
+In the same structural equations replace $\varepsilon_{it}$ with $\kappa v_{it}+u_{it}$, where $\kappa\ne0$ and the centered innovation $u_{it}$ is independent of $v_{it}$ and the past. Then $m_0=d_i+\pi H_{it}$ and $\ell_0=\alpha_i+\theta_0d_i+\lambda H_{it}$ still hold, but $b_T=\kappa\Var(v_{it})$ and $Q_T=\Var(v_{it})$. Even the population score targets $\theta_0+\kappa$. In this design the discrepancy persists as $T$ grows. An instrument or a different identifying restriction would be needed to recover $\theta_0$.
+
+\paragraph{A finite-panel failure from the within transformation alone.}
+Even with innovations independent of each other, replacing the training-period construction by ordinary global demeaning can move the treatment coefficient. Use the same dynamic equations with independent Gaussian shocks, a stationary initial state, and two scored dates, 1 and 2. The global within slope controlling for the lag then equals the slope in a regression of $\Delta Y=Y_{i2}-Y_{i1}$ on $\Delta H=Y_{i1}-Y_{i0}$ and $\Delta D=D_{i2}-D_{i1}$. Write $\sigma_v^2=\Var(v_{it})$ and $\sigma_\varepsilon^2=\Var(\varepsilon_{it})$. Since $\Delta D=\pi\Delta H+\Delta v$, its residual after conditioning on the lag difference is
+\[
+ V^\Delta=\Delta v-\frac{\Cov(\Delta v,\Delta H)}{\Var(\Delta H)}\,\Delta H .
+\]
+The Gaussian conditional expectation is linear. Here $\Cov(\Delta v,\Delta H)=-\theta_0\sigma_v^2$, $\Cov(\Delta H,\Delta\varepsilon)=-\sigma_\varepsilon^2$, and $\Cov(\Delta v,\Delta\varepsilon)=0$. Thus the differenced treatment score at the structural slope has mean
+\[
+ \E[V^\Delta\Delta\varepsilon]
+   =-\frac{\theta_0\sigma_v^2\sigma_\varepsilon^2}{\Var(\Delta H)} .
+\]
+The date-averaged within score has one quarter of this mean and the same root. Its mean is nonzero for $\theta_0\ne0$ even with population regressions. The calculation isolates the effect of using both scored dates to remove the fixed effect \citep{nickell1981bias}.

@@ -1,47 +1,18 @@
-# Double Machine Learning for Dynamic Panel Data
+# When Does Dynamic Panel DML Work? Demeaning, Buffering, and Diagnostics for Dependent Panels
 
-Replication package for the working paper **“Double Machine Learning for Dynamic Panel Data: Inference in High-Dimensional Time Series.”**
+[November 16, 2026 working paper (PDF)](main.pdf) by Lucas Sneller. The paper studies blocked-time cross-fitting with fold-specific demeaning and lag purging. Its studentized limit requires independent units, sufficient conditional mixing, and rates for both nuisance regressions, including squared treatment-prediction error.
 
-## Quickstart
-### Paper (PDF)
-Requires a LaTeX distribution with `latexmk`.
+## Reproduce the synthetic OLS example
 
-- Build: `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`
-- Clean: `latexmk -C`
+From the repository root with Python 3.13.2 on Windows:
 
-### Python environment
-Create an environment and install dependencies:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-theory.txt
+.\.venv\Scripts\python -m pytest -q tests/dml
+.\.venv\Scripts\python scripts/run_theory_matched_ols.py
+```
 
-- `python -m venv .venv`
-- Windows: `./.venv/Scripts/python -m pip install -U pip` and `./.venv/Scripts/pip install -r requirements.txt`
-- macOS/Linux: `./.venv/bin/python -m pip install -U pip` and `./.venv/bin/pip install -r requirements.txt`
+The runner writes replication-level estimates and a JSON summary to `outputs/simulations/theory_matched_ols/`. On 500 synthetic panels with 32 units, 1,024 dates, four folds, and seed 20261116, the mean estimate was 0.499953 for a true slope of 0.5. The nominal 95% unit-clustered interval covered in 465/500 replications (93.0%). The oracle interval covered in 468/500 (93.6%). These are finite-sample results for one stationary design. The December date-HAC extension is a separate research project.
 
-### Simulations (Monte Carlo)
-Runs the main simulation study and writes paper-ready outputs to `tables/` and `figures/` (plus raw run artifacts under `outputs/`):
-
-- Windows: `./.venv/Scripts/python scripts/run_full_simulation_study.py`
-- macOS/Linux: `./.venv/bin/python scripts/run_full_simulation_study.py`
-
-For options (grid choices, learners, checkpoints):
-
-- `python code/simulate_dml_dynamic_panel.py --help`
-
-### Empirical validation (GMD + IMF shocks)
-This repo does not ship raw data. Place source files under:
-
-- `data/raw/gmd/` (GMD in `.parquet` or `.csv`)
-- `data/raw/imf_shocks/` (IMF shock file in `.xlsx` or `.csv` with an `mps` column)
-
-Then run:
-
-- `python scripts/run_full_empirical_validation.py --config configs/empirical_validation_gmd.yaml`
-
-## Project layout
-- `main.tex`: master file
-- `macros.tex`: theorem environments + common macros
-- `sections/`: main paper sections
-- `appendix/`: appendix + proofs
-- `tables/`, `figures/`: paper-ready outputs
-- `code/`: simulation code
-- `src/`: DML implementation + data ingestion/build utilities
-- `scripts/`: “one-command” runners for simulations and empirical exercises
+Build the paper with `latexmk -pdf main.tex`. The empirical illustrations use the manuscript’s aggregate tables and figure. Re-estimation requires external data. See the [replication guide](REPLICATION.md) for the older simulation and empirical workflows.

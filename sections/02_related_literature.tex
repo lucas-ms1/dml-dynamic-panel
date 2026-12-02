@@ -35,7 +35,7 @@ First, folds for cross-fitting must be chosen to respect serial dependence and t
 Second, the nuisance learning problems often resemble forecasting tasks (e.g., conditional mean estimation given lags), where time-series cross-validation and lag selection require special care in practice.
 For time series, validation should respect time ordering; naive i.i.d.\ cross-validation can be misleading.
 
-Table \ref{tab:comparison} summarizes how our approach differs from existing methods by comparing key methodological features across five strands of literature.
+Table \ref{tab:comparison} summarizes how our approach differs from existing methods by comparing key methodological features across several strands of literature.
 The main differentiator is that we provide a complete framework that simultaneously handles (i) dynamic panel structure with fixed effects, (ii) high-dimensional or ML-based nuisance estimation, (iii) serial dependence through blocked-time cross-fitting, and (iv) feasible cluster-robust inference.
 
 \begin{table}[ht]
@@ -52,8 +52,13 @@ The main differentiator is that we provide a complete framework that simultaneou
 DML for i.i.d.\ settings & i.i.d. & No & No & i.i.d.\ random & Yes & Yes \\
 (Chernozhukov et al., 2018) & & & & folds & & \\
 \midrule
-DML for dependent time series & Time series & Yes & No & Time-blocked & Yes & Yes \\
-(emerging literature) & & (weak) & & folds & & \\
+DML for weakly dependent & Dynamic panel & Yes & Yes & Leave-out & Yes & Yes \\
+dynamic panels & & (weak) & & neighbors & & \\
+\citet{semenova2023weakdep} & & & & / blocks & & \\
+\midrule
+DML for static & Panel & No & Yes & i.i.d.-style & Yes & Yes \\
+FE panels & & (i.i.d.\ across $i$) & & splits & & \\
+\citet{clarke2025staticfe} & & & & & & \\
 \midrule
 High-dimensional/debiased & Cross-section & No & No & Not required & Yes & Yes \\
 for panels & or i.i.d. & & & (or i.i.d.\ folds) & & \\
@@ -69,12 +74,18 @@ Dynamic panel inference & Panel & Yes & Yes & Not applicable & No & Yes \\
 }
 \end{table}
 
-The table highlights that existing DML methods either assume i.i.d.\ observations (which fails in dynamic panels) or focus on time series without fixed effects (which omits the panel structure).
-Classical dynamic panel methods, while handling dependence and fixed effects, are not designed for ML-based nuisance estimation and do not employ orthogonal scores or cross-fitting.
-Our contribution is to combine these elements: we adapt the orthogonal score framework to dynamic panels, design cross-fitting that respects both serial dependence and unit clustering, and provide feasible variance estimation that accounts for the resulting dependence structure.
-This combination enables valid inference on dynamic causal parameters when nuisance functions are estimated with modern machine learning methods.
+The table highlights that the DML literature now spans i.i.d.\ settings and adjacent panel extensions (static FE and weakly dependent dynamic panels), but the available templates differ in (i) how cross-fitting is adapted to dependence and (ii) how the within transformation and lag construction are operationalized.
+Classical dynamic panel methods, while handling dependence and fixed effects, are not designed for ML-based nuisance estimation and typically do not use orthogonal scores or cross-fitting.
+Our contribution is to package a blocked-time, lag-window-pure cross-fitting design together with a standard partially linear orthogonal score and a feasible unit-clustered variance estimator, under an explicit independence-across-units/weak-within-unit-dependence scope.
+This yields an implementable recipe for inference on dynamic treatment/policy coefficients when nuisance functions are estimated with modern machine learning methods.
 
 \subsection{Positioning and incremental contribution}
+
+The closest prior work in spirit is \citet{semenova2023weakdep}, which develops DML-style inference for high-dimensional dynamic panels under weak dependence using a dependence-aware cross-fitting construction (leave-out neighbors).
+Another directly adjacent contribution is \citet{clarke2025staticfe}, which develops DML for static fixed-effects panel models and clarifies how DML interacts with within transformation.
+Relative to these, our paper is best read as a \emph{specialized, implementation-forward} template for the partially linear dynamic panel-with-FE setting:
+we spell out an end-to-end blocked-time algorithm (including lag-window purging and an explicit additional buffer), derive the growth restriction for a verified order-$1/T$ treatment-score bias, and document practical diagnostics (e.g., buffer sensitivity, fold-level effective treatment variation, and rare-treatment failure modes).
+At the same time, our maintained assumptions are deliberately narrower: the main theory treats units as independent and allows weak dependence only \emph{within} units over time.
 
 Relative to the dynamic panel literature, our focus is not on proposing yet another low-dimensional estimator of $\rho_0$ or $\theta_0$ under parametric nuisance structure.
 Instead, we study inference for a dynamic causal parameter in the presence of rich, potentially nonlinear confounding captured by high-dimensional controls.

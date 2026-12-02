@@ -19,20 +19,20 @@
 
 \input{macros}
 
-\title{Double Machine Learning for Dynamic Panel Data: Inference in High-Dimensional Time Series}
+\title{When Does Dynamic Panel DML Work? Demeaning, Buffering, and Diagnostics for Dependent Panels}
 \author{Lucas Sneller}
-\date{\today}
+\date{November 16, 2026}
 
 \begin{document}
 \maketitle
 \onehalfspacing
 
 \begin{abstract}
-Standard double machine learning (DML) theory is developed for i.i.d.\ data and does not directly fit dynamic panels with serial dependence.
-I develop a DML approach for inference on a treatment/policy coefficient in a partially linear dynamic panel with high-dimensional controls, where nuisance components are estimated using machine learning.
-I propose blocked-time cross-fitting with an optional time buffer to respect the panel's temporal structure, combined with a Neyman-orthogonal partialling-out score and a feasible unit-clustered variance estimator.
-Under cross-sectional independence and weak within-unit dependence, and under standard product-rate conditions for nuisance learning, I establish that the resulting estimator is asymptotically normal with $\sqrt{N}$ scaling and provide a feasible clustered variance estimator.
-Monte Carlo experiments illustrate when orthogonalization and cross-fitting improve bias and coverage relative to naive post-ML approaches, and where short-panel limitations can remain material.
+Standard double machine learning (DML) theory does not directly answer when dynamic panel applications with fixed effects, lagged controls, and serial dependence are credible.
+This paper develops a diagnostic framework for blocked-time DML in dependent panels rather than a universal estimator for dynamic panel inference.
+The recommended implementation combines fold-specific demeaning, lag purging, buffer-sensitive blocked-time cross-fitting, nuisance-quality checks, and overlap/score-leverage diagnostics.
+For independent units with sufficiently fast conditional mixing, we prove a studentized limit for the partialling-out coefficient. The rate includes squared treatment-prediction error and the effect of estimating unit means. A dynamic treatment-assignment example identifies the structural slope and shows how contemporaneous endogeneity changes the estimand.
+Monte Carlo and empirical diagnostic exercises show both success regimes and failure modes, including global-demeaning leakage, insufficient temporal separation, weak overlap, Nickell-type dynamic-panel bias, and persistent nuisance misspecification.
 \end{abstract}
 
 \noindent\textbf{Keywords:} Dynamic panel data; debiased ML; cross-fitting; high-dimensional covariates; structural inference; Lasso; random forests.

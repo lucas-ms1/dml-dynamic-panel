@@ -1,12 +1,14 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the working paper."
 type: software
-title: "dml-dynamic-panel"
+title: "When Does Dynamic Panel DML Work? Demeaning, Buffering, and Diagnostics for Dependent Panels"
 authors:
   - family-names: "Sneller"
     given-names: "Lucas"
 repository-code: "https://github.com/lucas-ms1/dml-dynamic-panel"
-abstract: "Replication package for the working paper 'Double Machine Learning for Dynamic Panel Data: Inference in High-Dimensional Time Series'."
+abstract: "Code and manuscript for the November working draft on buffered cross-fitting and unit-clustered inference."
+version: "2026.11.16"
+date-released: 2026-12-02
 keywords:
   - double machine learning
   - dynamic panel data

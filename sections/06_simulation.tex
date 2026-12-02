@@ -1,185 +1,140 @@
 \section{Simulation Study}\label{sec:simulation}
 
-This section evaluates the finite-sample performance of the proposed blocked-time DML estimator across a full grid of dependence, dimensionality, and confounding scenarios.
-We compare four estimators that differ in orthogonality and sample splitting to isolate when those design choices matter for bias and inference.
+This section evaluates the diagnostic framework using the final core-grid simulations.
+The goal is not to show that DML uniformly dominates fixed-effects OLS or other panel estimators, but to document when the fold-specific blocked-time orthogonal score behaves as predicted and when the diagnostics flag unsafe designs.
+The main tables use $R=500$ replications per setting and are organized as success gates, diagnostic checks, and stress/failure regimes.
 
 \subsection{Simulation Design}
 
-We simulate balanced panels with $N=200$ units and $T=8$ periods as a deliberately hard short-$T$ stress test.
-The main theoretical results in Section \ref{sec:theory} are stated for moderately large/growing $T$ with time-block separation, so this short-$T$ design is not meant to ``validate'' the asymptotics; it is meant to show what breaks first when $T$ is too small to support aggressive fold purging/buffering.
-The target parameter is $\theta_0=1.0$, representing the structural treatment effect in the partially linear dynamic panel model described in Section \ref{sec:model}.
-For each unit $i$, an unobserved fixed effect $\alpha_i$ is drawn once from a standard normal distribution and remains constant across time periods.
-
-The data-generating process follows:
-\begin{align}
-Y_{it} &= \rho Y_{i,t-1} + \theta_0 D_{it} + g(X_{it}) + \alpha_i + U_{it}, \\
-D_{it} &= h(X_{it}) + 0.3 Y_{i,t-1} + \gamma \alpha_i + V_{it},
-\end{align}
-where $(U_{it},V_{it})$ are i.i.d.\ standard normal errors, and the functions $g(\cdot)$ and $h(\cdot)$ control the strength and form of confounding.
-All estimators remove $\alpha_i$ using the global within transformation (demeaning by unit over all $t=1,\dots,T$), consistent with Algorithm 1; the fold-specific within-demeaning variant in Section \ref{sec:estimation} is not used in the reported simulation tables unless stated otherwise.
-
-The grid varies:
+The core grid uses balanced panels with known $\theta_0=0.5$.
+Rather than a single omnibus Monte Carlo design, the grid contains pre-specified families:
 \begin{itemize}
-\item \textbf{Serial dependence} $\rho \in \{0.0, 0.4, 0.5, 0.8\}$
-\item \textbf{Dimensionality} $p \in \{50, 200\}$
-\item \textbf{Confounding structure}: nonlinear vs.\ linear $g(\cdot)$ and $h(\cdot)$, and confounding strength $\gamma \in \{1.0, 2.0\}$
+\item \textbf{Success gates}: oracle linear nuisances, sparse linear nuisances learned by Lasso, and oracle nonlinear nuisances.
+\item \textbf{Diagnostic checks}: global-versus-fold demeaning under unit trends and an $X$-only serial-dependence buffer grid.
+\item \textbf{Stress/failure regimes}: lagged-outcome controls with serially correlated errors, strong nonlinear nuisance misspecification under Lasso, and weak-overlap/score-leverage stress.
+\item \textbf{Dynamic-panel stress}: a low-dimensional Nickell-style design varying $T\in\{8,20,40\}$, with FE-OLS, within-DML, and a simple difference-IV/GMM benchmark.
 \end{itemize}
 
-In nonlinear scenarios, $g(x) = 0.6\sin(z_1) + 0.2z_2$ and $h(x) = 0.8\tanh(z_1) + 0.3z_2^2$, where $z_1 = x'b/\sqrt{p}$ and $z_2 = x'c/\sqrt{p}$ for random coefficient vectors $(b,c)$.
-We also report a stress-test variant that adds thresholded interactions and higher-frequency components in $g(\cdot)$ and $h(\cdot)$ to induce learner mismatch.
-In linear scenarios, $g(\cdot)$ and $h(\cdot)$ are linear functions of the first few covariates.
-
-All estimators use blocked-time cross-fitting with $K=4$ folds (when applicable), where folds are constructed by splitting time periods into contiguous blocks.
-Because $T=8$ leaves little room for additional separation beyond the lag purge built into Algorithm 1, we set the additional buffer parameter to $B=0$ in the main grid.
-This does \emph{not} mean folds are unpurged: with lagged features, $B=0$ still implies an effective buffer of $B_\ast=L_\ast$ (Algorithm 1).
-We emphasize that $B=0$ is a short-$T$ stress-test/heuristic setting used here because growing buffers (e.g., $B=\lceil \log T\rceil$) would remove too much data when $T=8$.
-For theory-aligned evidence, Appendix A.6 varies $T$ and uses buffer sequences $B_T$ that grow with $T$ (e.g., $B_T=\lceil \log T\rceil$), directly exercising the asymptotic regime in Assumption \ref{ass:asymptotic}.
-We report $R=200$ Monte Carlo replications.
-We also evaluate buffer sensitivity at $B \in \{0,1,2\}$ for the high-dependence/high-confounding scenario ($\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$).
-
-\subsection{Estimators Compared}
-
-We compare four estimators that isolate the value of orthogonality and cross-fitting:
-\begin{itemize}
-\item \textbf{FE-OLS (baseline)}: Linear fixed-effects OLS with $(Y_{i,t-1}, D_{it}, X_{it})$ entering linearly.
-\item \textbf{Post-ML (non-orthogonal)}: Lasso post-selection OLS for $Y \sim D + W$, or RF residualization $Y-\hat Y(W)$ on $D$.
-\item \textbf{Orthogonal-no-split}: Partialling-out with nuisances trained on the full sample (no splitting).
-\item \textbf{DML (blocked-time cross-fitting)}: Algorithm 1 in Section \ref{sec:estimation} with $K=4$ folds and unit-clustered standard errors.
-\end{itemize}
+The recommended estimator uses fold-specific demeaning, lag purge, blocked-time folds, and unit-clustered standard errors.
+Global demeaning is retained only as a comparator in the demeaning diagnostic.
+For the buffer grid, $L=1$ is the lag purge and $B$ is the additional time separation in Algorithm 1.
 
 \subsection{Performance Metrics}
 
-For each method and scenario, we report bias, RMSE, empirical SD, mean SE, coverage, and size.
-Coverage and size are computed using unit-clustered robust standard errors, consistent with Section \ref{sec:theory}.
+For each design, we report bias, empirical standard deviation, mean standard error, empirical coverage of nominal 95\% intervals, and diagnostic quantities.
+The overlap diagnostic is summarized by the effective sample share computed from treatment-residual score weights and the maximum score-weight share.
+For demeaning comparisons, the standardized demeaning gap is $(\hat\theta_{\mathrm{global}}-\hat\theta_{\mathrm{fold}})/\widehat{\mathrm{se}}_{\mathrm{fold}}$.
+For the dynamic-panel stress design, we also report bias and coverage for the autoregressive coefficient $\phi$ when the estimator returns it.
 
-\subsection{Main Results}
-
-Table \ref{tab:sim_grid} reports bias, RMSE, and coverage for the full grid; Table \ref{tab:sim_coverage_mcse} reports coverage with Monte Carlo standard errors (MCSE).
-The detailed metrics (bias, RMSE, empirical SD, mean SE, size) are reported in Appendix Table \ref{tab:sim_grid_detailed}.
+\subsection{Success and Diagnostic Regimes}
 
 \begin{table}[ht]
 \centering
-\caption{Monte Carlo results across scenarios: bias, RMSE, and coverage of nominal 95\% confidence intervals. Scenarios vary serial dependence ($\rho$), dimensionality ($p$), and confounding structure (nonlinear vs.\ linear, strong vs.\ moderate).}
-\label{tab:sim_grid}
+\caption{Core-grid success gates and diagnostic checks. All rows use $R=500$ replications.}
+\label{tab:core_grid_success_diagnostics}
 \small
-{
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/core_grid_success_diagnostics.tex}
+\end{adjustbox}
+\vspace{0.25em}
+\begin{minipage}{0.9\linewidth}
+\footnotesize \emph{Notes:} Cov. is empirical coverage of nominal 95\% intervals.
+Eff. share and Max wt. summarize concentration in treatment-residual score weights.
+Dem. gap is $(\hat\theta_{\mathrm{global}}-\hat\theta_{\mathrm{fold}})/\widehat{\mathrm{se}}_{\mathrm{fold}}$ and is repeated for the fold/global pair.
+\end{minipage}
+\end{table}
+
+Table \ref{tab:core_grid_success_diagnostics} shows that the basic implementation gates pass.
+The oracle linear design has essentially zero bias and coverage 0.954; the sparse-linear fold-specific DML design has small bias (-0.007) and coverage 0.938; and the nonlinear oracle design has small bias (0.001) and coverage 0.950.
+These rows verify the score, fold-specific implementation, and unit-clustered standard error calculation in designs where the nuisance functions are either known or learnable.
+
+The two demeaning estimates are close in this grid.
+The standardized fold/global gap is -0.138, below the pre-specified warning threshold of 0.5.
+This result should be read as a diagnostic check, not as evidence that global demeaning is generally harmless: the paper's recommended estimator remains fold-specific demeaning, and global demeaning is retained as a comparator for settings with stronger drift or breaks.
+
+The $X$-only serial-dependence buffer grid is stable across $B\in\{0,1,2,4\}$, with biases near zero and coverage between 0.926 and 0.944.
+It does not show a directional coverage improvement as $B$ increases; the correct interpretation is that the buffer report is a stability diagnostic, not a rule saying that more separation mechanically repairs inference.
+
+\subsection{Stress and Failure Regimes}
+
+\begin{table}[ht]
+\centering
+\caption{Core-grid stress and failure regimes. All rows use $R=500$ replications.}
+\label{tab:core_grid_failure_stress}
+\small
 \setlength{\tabcolsep}{2.8pt}
 \renewcommand{\arraystretch}{0.95}
-\resizebox{\textwidth}{!}{\input{tables/sim_grid_results.tex}}
-}
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/core_grid_failure_stress.tex}
+\end{adjustbox}
 \vspace{0.25em}
 \begin{minipage}{0.9\linewidth}
-\footnotesize \emph{Notes:} Entries show bias, RMSE, and coverage over $R=200$ replications.
-All methods use unit-clustered robust standard errors.
-DML uses blocked-time cross-fitting with $K=4$ folds.
-Coverage marked as ``--'' indicates standard errors were not available or invalid.
+\footnotesize \emph{Notes:} $|\mathrm{Bias}|/\mathrm{SE}$ is the mean absolute bias-to-standard-error diagnostic across replications.
+The overlap row is a diagnostic failure even though coverage remains near nominal because identifying score weights are highly concentrated.
 \end{minipage}
 \end{table}
 
-Two patterns are most salient.
-First, inference without orthogonality and/or sample splitting can under-cover in high-dimensional nonlinear settings: for $\rho=0.4$, $p=200$, nonlinear, Post-ML coverage is $0.81$ and Orthogonal-no-split coverage is $0.74$, while DML coverage is $0.86$.
-Second, in moderate linear settings, orthogonality and cross-fitting improve coverage: for $\rho=0.4$, $p=50$, linear, $\gamma=1.0$, DML coverage is $0.90$ versus $0.77$ for Post-ML and $0.80$ for FE-OLS.
-Bias and RMSE follow a similar pattern in difficult regimes: in the high-dimensional nonlinear case ($\rho=0.4$, $p=200$), DML bias/RMSE are $0.015$ and $0.037$ versus $0.021$ and $0.041$ for Post-ML (and $-0.028$ and $0.046$ for Orthogonal-no-split).
-DML is not uniformly dominant: in easier designs without strong confounding (e.g., $\rho=0.0$, $p=50$, nonlinear), FE-OLS coverage is $0.94$ while DML coverage is $0.91$, reflecting the efficiency cost of sample splitting when the nuisance structure is simple.
+Table \ref{tab:core_grid_failure_stress} shows the failure modes that motivate the diagnostic framework.
+When lagged outcomes are included alongside serially correlated errors, fold-specific within-DML fails sharply: bias is about -0.16 to -0.17 and coverage is essentially zero across the buffer grid.
+This is not a buffer success case; it is an unsafe lagged-outcome/serial-error design that the bias-to-SE diagnostic flags.
+
+The persistent nuisance-misspecification design is even starker.
+The nonlinear oracle row in Table \ref{tab:core_grid_success_diagnostics} passes, but Lasso on the same nonlinear DGP has bias 0.892 and zero coverage.
+This directly supports the failure-mode proposition: orthogonality protects against small nuisance errors, not persistent approximation error.
+
+The overlap stress test has small bias and coverage 0.942, but its effective sample share is only 0.023 compared with about 0.33 in the success gates.
+This is the intended use of the overlap diagnostic: it flags an empirically fragile score even when a single coverage number does not fail.
+
+\subsection{Dynamic-Panel Stress and Nickell-Type Bias}
 
 \begin{table}[ht]
 \centering
-\caption{Coverage with Monte Carlo standard errors (MCSE) for nominal 95\% confidence intervals. MCSE computed as $\sqrt{\text{coverage} \times (1-\text{coverage}) / R}$ where $R=200$.}
-\label{tab:sim_coverage_mcse}
+\caption{Dynamic-panel stress design by $T$ and estimator. All rows use $R=500$ replications.}
+\label{tab:core_grid_dgp4_dynamic_stress}
 \small
-{
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.0pt}
 \renewcommand{\arraystretch}{0.95}
-\resizebox{\textwidth}{!}{\input{tables/sim_coverage_mcse.tex}}
-}
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/core_grid_dgp4_dynamic_stress.tex}
+\end{adjustbox}
 \vspace{0.25em}
 \begin{minipage}{0.9\linewidth}
-\footnotesize \emph{Notes:} Entries show coverage (MCSE in parentheses). MCSE quantifies simulation uncertainty in coverage estimates.
+\footnotesize \emph{Notes:} Diff-IV/GMM is a low-dimensional benchmark, not part of the proposed estimator.
+Its reported standard errors are enormous in this design, so near-one coverage should be read as instability rather than reliable calibration.
 \end{minipage}
 \end{table}
 
-\subsection{Coverage and Diagnostics}
+The target in this simulation can be checked from its assignment equations. Conditional on $(H_{it},A_i)=((Y_{i,t-1},X_{it}),(\alpha_i,\gamma_i))$, treatment is $D_{it}=\gamma_i+0.45Y_{i,t-1}+0.35X_{it}+v_{it}$, and the outcome innovation $u_{it}$ is independent of $v_{it}$ and of the pre-treatment history. Hence $V_{it}=v_{it}$, $Q_T=0.7^2$, and $b_T=\E[v_{it}u_{it}]=0$. The oracle moment identifies the programmed treatment slope $\theta_0=0.5$. With the true linear nuisance slopes, the fold-centered score is $(v_{it}-\bar v_{i,k})(u_{it}-\bar u_{i,k})$, also mean zero. The reported rows use fitted nuisances and lag purging with $B=0$. Their coverage is a finite-sample diagnostic.
 
-Figure \ref{fig:sim_coverage} plots coverage across the grid, and Figure \ref{fig:sim_bias_rmse} summarizes bias and RMSE.
-Appendix Table \ref{tab:sim_inference_diagnostics} reports SE ratios (mean reported SE divided by empirical SD).
-In high-dimensional nonlinear settings, SE ratios indicate underestimation for non-orthogonal methods; for $\rho=0.4$, $p=200$, nonlinear, the Post-ML SE ratio is $0.74$ while DML is $0.80$.
+Table \ref{tab:core_grid_dgp4_dynamic_stress} isolates the short-$T$ dynamic-panel concern.
+FE-OLS shows the familiar Nickell pattern for the autoregressive coefficient: $\phi$ bias shrinks from -0.143 at $T=8$ to -0.052 at $T=20$ and -0.023 at $T=40$.
+Within-DML is badly stressed at $T=8$ (bias 0.246 and coverage 0.218) but recovers by $T=20$ and $T=40$.
+This supports the paper's caution that the method is not a short-panel dynamic-bias correction.
+The simple difference-IV/GMM benchmark returns finite rows, but its standard errors are extremely large; those rows are useful as a warning about benchmark instability, not as evidence that GMM is a clean remedy in this design.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.9\linewidth]{figures/sim_coverage_plot.pdf}
-\caption{Empirical coverage of nominal 95\% confidence intervals by method and scenario. The horizontal dashed line indicates the nominal 95\% level.}
-\label{fig:sim_coverage}
-\end{figure}
+\subsection{Reproducibility of the Core Grid}
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.95\linewidth]{figures/sim_bias_rmse_plot.pdf}
-\caption{Bias and RMSE by method and scenario. Left panel shows bias (deviation from true $\theta_0=1.0$); right panel shows RMSE.}
-\label{fig:sim_bias_rmse}
-\end{figure}
+The final core-grid results in Tables \ref{tab:core_grid_success_diagnostics}--\ref{tab:core_grid_dgp4_dynamic_stress} use $R=500$ replications.
+The non-DGP4 families are taken from \texttt{outputs/simulations/core\_grid/20260702\_105448}; the dynamic-panel stress family is taken from \texttt{outputs/simulations/core\_grid/20260702\_112925}.
+Each directory contains \texttt{replications.csv}, \texttt{summary.csv}, \texttt{summary.json}, \texttt{run\_report.md}, and \texttt{manifest.json}.
+The table fragments are generated by \texttt{scripts/build\_core\_grid\_tables.py}.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.85\linewidth]{figures/sim_nuisance_mismatch_stress.pdf}
-\caption{Nuisance misspecification stress test. DML with blocked-time cross-fitting is evaluated under baseline nonlinear vs.\ stress nonlinear confounding. The stress DGP introduces thresholded interactions that challenge linear nuisance models.}
-\label{fig:sim_nuisance_mismatch}
-\end{figure}
+\subsection{Macro Panel Diagnostic Illustration Outside the Maintained Theory}\label{sec:macro_diagnostic}
 
-The stress-test highlights a practical lesson: orthogonal scores mitigate first-order bias, but poor nuisance fits can still leave meaningful bias and undercoverage in very short-$T$ settings. Flexible learners (RF, GBM) improve performance relative to Lasso under the stress DGP, but do not fully eliminate distortions, underscoring the value of comparing learners and monitoring nuisance fit diagnostics in applied work.
-
-\subsection{Failure Mode: When DML Does Not Save You}
-
-The scaling experiment in Appendix A.6 makes the boundary conditions explicit. As $T$ grows in the nonlinear DGP with a linear learner, coverage can collapse even though standard errors tighten: bias does not shrink with $T$, so $t$-statistics drift and coverage falls. This pattern indicates nuisance misspecification rather than a variance-scaling bug. The main lesson is crisp: orthogonality removes first-order sensitivity, but the product-rate conditions are still substantive and can fail when the nuisance learner class is misspecified. In that case, DML does not rescue inference; stronger or better-specified nuisance learning is required.
-Figure \ref{fig:sim_t_buffer_coverage_main} summarizes coverage versus $T$ under growing-buffer rules; Appendix A.6 reports the corresponding tables and extended diagnostics.
-
-\begin{figure}[ht]
-\centering
-\IfFileExists{figures/sim_t_buffer_scaling_coverage.pdf}{%
-\includegraphics[width=0.8\linewidth]{figures/sim_t_buffer_scaling_coverage.pdf}%
-}{%
-\footnotesize (Figure file \texttt{figures/sim\_t\_buffer\_scaling\_coverage.pdf} not found. Run \texttt{scripts/run\_t\_buffer\_scaling\_study.py}.)%
-}
-\caption{Coverage versus $T$ for growing buffer rules in the scaling experiment (Appendix A.6).}
-\label{fig:sim_t_buffer_coverage_main}
-\end{figure}
-
-\subsection{Buffer Sensitivity}
-
-Table \ref{tab:sim_buffer_sensitivity} reports the buffer sensitivity experiment for $\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$ using DML with Lasso.
-Coverage declines from $0.78$ at $B=0$ to $0.67$ at $B=1$ and $0.61$ at $B=2$, reflecting the loss of effective training data at $T=8$ when buffer gaps remove two time blocks per fold.
-This is a short-$T$ tradeoff, not a general recommendation: with $T=8$, adding buffer periods can starve the nuisance learners, so enforcing more separation can reduce coverage even though it improves fold purity.
-In moderate/large $T$ panels, additional buffers are feasible and are part of the asymptotic guardrails (Section \ref{sec:theory}); Appendix A.6 illustrates that regime.
-
-\begin{table}[ht]
-\centering
-\caption{Buffer sensitivity for DML (Lasso) in the high-dependence/high-confounding scenario ($\rho=0.8$, $p=50$, nonlinear, $\gamma=2.0$). Results over $R=200$ replications.}
-\label{tab:sim_buffer_sensitivity}
-\small
-{
-\setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{0.95}
-\resizebox{\textwidth}{!}{\input{tables/sim_buffer_sensitivity.tex}}
-}
-\vspace{0.25em}
-\begin{minipage}{0.9\linewidth}
-\footnotesize \emph{Notes:} $B$ is the \emph{additional} separation buffer in Algorithm 1; with lagged features, the effective buffer is $B_\ast=B+L_\ast$.
-\end{minipage}
-\end{table}
-
-\subsection{Empirical Validation}\label{sec:empirical_validation}
-
-This exercise is a sanity check: it demonstrates that the blocked-time cross-fitting and clustered-inference pipeline runs end-to-end on a real macro panel, and it motivates the standardized-shock scaling when raw units are unclear.
+This exercise is an appendix-style diagnostic illustration: it demonstrates that the blocked-time cross-fitting and clustered-inference pipeline runs end-to-end on a real macro panel, and it motivates the standardized-shock scaling when raw units are unclear.
 The robustness grid across outcomes, lags, buffers, and learners is presented as specification discipline rather than a search for a single headline magnitude.
 
-We validate the estimator on a quarterly panel combining GMD macroeconomic outcomes with IMF monetary policy shocks.
-The treatment is the IMF shock series \texttt{mps} from \texttt{MP\_shocks\_11172025.csv}, and outcomes are GDP measures in log differences (diff\_log), interpreted as growth rates.
+We apply the estimator to a quarterly panel combining GMD macroeconomic outcomes with IMF monetary policy shocks.
+The treatment is the IMF shock series \texttt{mps} from \path{MP_shocks_11172025.csv}, and outcomes are GDP measures in log differences (\texttt{diff\_log}), interpreted as growth rates.
 The sample spans $N=20$ countries over $T=90$ quarters (2000--2022); after lag construction and missingness the panel is mildly unbalanced, with $n=1444$ usable country--quarter observations for the baseline specification.
 Because the raw unit of \texttt{mps} is not documented in the file headers, we report both raw-unit estimates and a standardized-shock scaling (specification S6), where coefficients can be read as effects per 1 standard deviation of the shock in the estimation sample.
-We estimate the blocked-time DML estimator with $K=4$ folds, a theory-aligned baseline buffer $B=\lceil \log T\rceil$ (here $B=5$), and lags $(y\_lags, x\_lags)=(1,1)$; we report $B=0$ (lag purge only) as a heuristic stress test and vary outcomes, lags, buffers, and learners.
+We estimate the blocked-time DML estimator with $K=4$ folds, the baseline buffer $B=\lceil \log T\rceil$ (here $B=5$), and lags $(y\_lags, x\_lags)=(1,1)$; we report $B=0$ (lag purge only) as a heuristic stress test and vary outcomes, lags, buffers, and learners.
 
 \begin{table}[ht]
 \centering
-\caption{Empirical validation baseline specification. The outcome is diff\_log \texttt{ngdp}, and the treatment is \texttt{mps}.}
+\caption{Macro diagnostic illustration baseline specification. The outcome is diff\_log \texttt{ngdp}, and the treatment is \texttt{mps}.}
 \label{tab:empirical_main}
 \small
 \begin{adjustbox}{max width=\textwidth}
@@ -201,37 +156,98 @@ In the standardized-shock specification (S6), a one-standard-deviation increase 
 The standard deviation used for standardization is $26.45$ in the estimation sample.
 Across the robustness grid, estimates remain small in magnitude and include sign changes across learners.
 
-This macro panel is a reasonable sanity check for the estimator because it sits in a regime where blocked-time cross-fitting with buffers is feasible ($T=90$), and it features serial dependence, high-dimensional controls, and potentially nonlinear confounding in policy transmission. The blocked-time cross-fitting design and unit-clustered inference are meant to be robust to within-country dependence and overfitting in the nuisance regressions; this setting directly exercises those mechanisms.
+This macro panel is a useful software and diagnostic check because it sits in a regime where blocked-time cross-fitting with buffers is feasible ($T=90$), and it features serial dependence, high-dimensional controls, and potentially nonlinear confounding in policy transmission.
+It is not maintained as a main evidentiary application because aggregate shocks may generate cross-country dependence outside the theory.
 
-At the same time, the exercise is not a definitive causal claim about monetary policy and it is not covered by the cross-sectional independence assumptions used in the main theorems if common time shocks induce residual cross-country dependence. The goal is to show that, in a realistic macro panel with a plausibly exogenous shock series and rich controls, the estimator yields stable inference that is not mechanically driven by the choice of learner, buffer, or lag structure. Small and unstable estimates across specifications are consistent with a limited-signal environment and highlight the importance of strong nuisance learning rather than providing a headline effect.
+Accordingly, the exercise is not a definitive causal claim about monetary policy and is not covered by the cross-sectional independence assumptions used in the main theorems if common time shocks induce residual cross-country dependence.
+Small and unstable estimates across specifications are interpreted as a limited-signal diagnostic finding rather than as evidence confirming the estimator.
 
-\subsection{Relation to Legacy Single-Scenario Results}
+\subsection{Empirical Diagnostic Illustration: Reg SHO Constraints and Liquidity}
+\label{sec:empirical_regsho}
 
-Table \ref{tab:sim} and Figure \ref{fig:sim_hist} report results from a simpler single-scenario design ($\rho=0.4$, $p=20$, $R=60$) used in earlier versions of this paper.
+\paragraph{Data construction and integrity checks.}
+We implement an end-to-end empirical pipeline on a CRSP-linked stock--month panel, \texttt{df\_panel\_with\_states.parquet} (1990--02 through 2024--12).
+The pipeline (i) normalizes the time index to month-end timestamps, (ii) enforces uniqueness of the key $(\texttt{permno},\texttt{date})$ via deterministic de-duplication (within-key last-nonmissing aggregation), and (iii) produces structured missingness and integrity reports.
+In this dataset version, \texttt{si\_float} is unavailable; all other core variables for the Reg~SHO liquidity application are present.
+After dropping observations with missing outcome or treatment and requiring at least 24 months per stock, the analysis sample contains 1{,}385{,}843 stock-month observations from 14{,}252 stocks over $T=294$ months.
+
+\paragraph{Outcome, treatment, and information set.}
+The primary outcome $Y_{it}$ is a monthly liquidity measure, using \texttt{bidask\_spread} when available (and \texttt{effective\_spread} or \texttt{amihud} as fallbacks).
+The treatment $D_{it}$ is the Reg~SHO constraint indicator \texttt{regsho\_constraint}.
+Treatment is extremely rare: $\mathbb{E}[D_{it}] \approx 6.6\times 10^{-4}$, with 524 entry events (the first transition from unconstrained to constrained) in the analysis sample.
+The information set $W_{it}$ follows the dynamic DML specification and includes standard controls (size \texttt{log\_me}, \texttt{dtc}, \texttt{vix}, \texttt{ibes\_disagreement}, and available lags) as well as dynamic terms (two lags of $Y$ and $D$).
+
+\paragraph{Estimators and implementation.}
+We report four estimators for the effect of $D_{it}$ on liquidity: (i) a within (unit fixed-effects) OLS baseline, (ii) Post-ML partialling-out without cross-fitting, (iii) an orthogonal-score estimate without splitting (nuisances trained on the full sample), and (iv) blocked-time cross-fitted DML.
+For blocked-time DML, months are partitioned into $K=5$ contiguous folds with a buffer of $B=\lceil \log T\rceil=6$ months between training and test blocks; nuisance functions are learned using Lasso on fold-respecting training sets.
+Inference uses unit-clustered standard errors in line with the theoretical framework.
+We report the main estimates in Table \ref{tab:regsho_main} and design sensitivity in Table \ref{tab:regsho_sens}.
 
 \begin{table}[ht]
 \centering
-\caption{Monte Carlo summary for $\theta_0$ in a nonlinear dynamic panel (legacy single-scenario design: $\rho=0.4$, $p=20$, $R=60$).}
-\label{tab:sim}
+\caption{Reg~SHO application: main estimates for liquidity (Y1) and forward returns (Y2).}
+\label{tab:regsho_main}
 \small
-\input{tables/sim_results.tex}
-\vspace{0.25em}
-\begin{minipage}{0.9\linewidth}
-\footnotesize \emph{Notes:} Entries report the Monte Carlo mean, standard deviation (sd), bias, and RMSE over $R=60$ replications. DML uses blocked-time cross-fitting with $K=4$ folds and unit-clustered standard errors.
-\end{minipage}
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/regsho_main_table.tex}
+\end{adjustbox}
 \end{table}
+
+\paragraph{Diagnostic findings and the role of treatment rarity.}
+Across baseline specifications \emph{without aggressive residual-based pruning}, the estimated effect of constraints on liquidity is positive (worse liquidity), consistent with the economic prior that binding short-sale constraints widen spreads and reduce market liquidity.
+In the main specification (Table \ref{tab:regsho_main}), blocked-time DML with a logarithmic buffer ($K=5$, $B=6$) yields an estimate around 0.06 with a small unit-clustered standard error.
+
+A key empirical constraint in this setting is that $D_{it}$ is extremely rare.
+Consequently, the \emph{effective} identifying variation in the residualized treatment $\tilde D_{it}=D_{it}-\hat m(W_{it})$ can be weak, and the estimator can become sensitive to implementation choices that alter the distribution of $\tilde D_{it}$.
+
+\paragraph{Sensitivity to trimming and robustness.}
+A sensitivity grid over $(K,B)$ shows that blocked-time DML is stable in sign and magnitude when trimming is \emph{off} (roughly 0.05--0.08 across $K\in\{3,5,7\}$ and $B\in\{0,1,2,6\}$).
+In contrast, when residual-based trimming is \emph{on} (in particular, rules that delete observations based on lower-tail $|\tilde D_{it}|$), estimates become highly sensitive and can flip sign, with magnitudes far outside the stable range (Table \ref{tab:regsho_sens}).
+We interpret these sign flips as evidence of mechanical instability induced by rare treatment combined with lower-tail residual trimming---not as a substantive economic reversal.
+Accordingly, the diagnostic framework flags this application as sensitive to overlap and trimming choices, and we do not treat the no-trim estimate as a definitive causal effect.
+We treat trimming as a first-order implementation choice and emphasize overlap/strength diagnostics and overlap-aware alternatives below.
+
+\begin{table}[ht]
+\centering
+\caption{Reg~SHO application: blocked-time DML sensitivity to folds, buffers, and residual-based trimming.}
+\label{tab:regsho_sens}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\input{tables/regsho_sensitivity_table.tex}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Event-study diagnostic.}
+As a complementary credibility check, we run an entry event-study around the first month a stock becomes constrained ($\tau=-6,\ldots,+6$), including unit and calendar month fixed effects and standard controls.
+The joint pre-trend test is borderline (p-value $\approx 0.085$), consistent with modest selection/anticipation (liquidity may deteriorate prior to entry).
+We therefore interpret the event-study as a diagnostic rather than a definitive causal design (Figure \ref{fig:regsho_eventstudy}).
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.85\linewidth]{figures/sim_hist.pdf}
-\caption{Sampling distributions of estimators of $\theta_0$ across Monte Carlo replications (legacy single-scenario design: $\rho=0.4$, $p=20$).}
-\label{fig:sim_hist}
+\includegraphics[width=0.85\linewidth]{figures/regsho_event_study.png}
+\caption{Event study around entry into constraint status ($\tau=-6,\ldots,+6$).}
+\label{fig:regsho_eventstudy}
 \end{figure}
 
-The legacy results are qualitatively consistent with the expanded grid: naive plug-in approaches show modest bias, while cross-fitted DML estimators reduce bias and improve coverage in the difficult scenarios.
+\begin{center}
+\fbox{\begin{minipage}{0.95\linewidth}
+\textbf{Implementation guidance in rare-treatment panels (Reg SHO-style settings).}
+\vspace{0.5em}
 
-\subsection{Reproducibility Note}
+\textbf{Diagnose effective variation and overlap.}
+Report (i) treatment prevalence $\mathbb{E}[D]$ and treated counts by fold, (ii) dispersion of the residualized treatment (e.g.\ $\widehat{\mathrm{Var}}(\tilde D)$ and the fold-level denominator $\sum_{(i,t)\in\mathcal{T}_k}\hat{\tilde D}_{it}^2$), and (iii) the fraction of observations with $|\hat{\tilde D}_{it}|<\varepsilon$ (by fold).
 
-The simulation runner records a run manifest (including seeds, configuration, and package versions) under \texttt{outputs/simulations/runs/}.
-The empirical validation grid writes an analogous manifest under \texttt{outputs/empirical\_validation/runs/}.
-These manifests document the exact configuration used to produce the tables and figures included in this section.
+\textbf{Do not default to lower-tail $|\hat{\tilde D}|$ trimming.}
+When $D$ is rare, deleting observations with small $|\hat{\tilde D}|$ can remove the main identifying variation and induce sign flips.
+If trimming is used, treat it as a major sensitivity knob and report results across multiple rules.
+
+\textbf{Prefer overlap-aware alternatives.}
+Use (i) propensity/overlap diagnostics (e.g.\ trim only extreme $\hat p(W)$), and/or (ii) upper-tail winsorization of extreme scores/residuals (cap large $|\hat{\tilde D}|$ or large score contributions) without deleting the lower tail.
+
+\textbf{Guardrails for blocked-time folds.}
+Ensure each test fold contains a minimum number of treated observations (or use event-based blocking around entry events when feasible) and report fold-level treated counts alongside the main estimate.
+
+\textbf{Fold-specific demeaning in unbalanced panels.}
+If enforcing fold-specific demeaning, restrict evaluation to units observed in the training set for that fold and report the fraction of test observations dropped due to unbalancedness.
+\end{minipage}}
+\end{center}

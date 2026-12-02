@@ -1,0 +1,37 @@
+\begin{tabular}{r r l c r}
+\toprule
+$K$ & $B$ & Trim & $\hat{\theta}$ (SE) & Trimmed frac. \\
+\midrule
+3 & 0 & off & 0.0564 (0.00366) & 0.0000 \\
+3 & 1 & off & 0.0555 (0.00367) & 0.0000 \\
+3 & 2 & off & 0.0569 (0.00367) & 0.0000 \\
+3 & 6 & off & 0.0490 (0.00755) & 0.0000 \\
+3 & 0 & on & -2.29 (0.178) & 0.0028 \\
+3 & 1 & on & -2.30 (0.175) & 0.0028 \\
+3 & 2 & on & -2.24 (0.173) & 0.0027 \\
+3 & 6 & on & -2.27 (0.181) & 0.0025 \\
+\addlinespace
+5 & 0 & off & 0.0601 (0.00355) & 0.0000 \\
+5 & 1 & off & 0.0601 (0.00355) & 0.0000 \\
+5 & 2 & off & 0.0602 (0.00356) & 0.0000 \\
+5 & 6 & off & 0.0599 (0.00356) & 0.0000 \\
+5 & 0 & on & -0.837 (0.133) & 0.0044 \\
+5 & 1 & on & -0.833 (0.133) & 0.0044 \\
+5 & 2 & on & -0.828 (0.133) & 0.0044 \\
+5 & 6 & on & -0.890 (0.136) & 0.0043 \\
+\addlinespace
+7 & 0 & off & 0.0805 (0.00348) & 0.0000 \\
+7 & 1 & off & 0.0825 (0.00349) & 0.0000 \\
+7 & 2 & off & 0.0806 (0.00350) & 0.0000 \\
+7 & 6 & off & 0.0772 (0.00350) & 0.0000 \\
+7 & 0 & on & -0.175 (0.102) & 0.0052 \\
+7 & 1 & on & -0.197 (0.105) & 0.0053 \\
+7 & 2 & on & -0.210 (0.106) & 0.0052 \\
+7 & 6 & on & -0.275 (0.107) & 0.0052 \\
+\bottomrule
+\end{tabular}
+\vspace{0.25em}
+\begin{minipage}{0.95\linewidth}
+\footnotesize \emph{Notes:} ``Trim on'' uses the empirical pipeline's residual-based pruning (cap upper tail at the 99th percentile and drop observations with $|\hat{\tilde D}_{it}|<10^{-6}$), which can be consequential when $D_{it}$ is rare. See \texttt{outputs/empirical\_regsho/sensitivity\_grid.csv} for the full run manifest.
+\end{minipage}
+

@@ -13,7 +13,11 @@ Create a Python environment and install dependencies:
 - Windows: `./.venv/Scripts/python -m pip install -U pip` and `./.venv/Scripts/pip install -r requirements.txt`
 - macOS/Linux: `./.venv/bin/python -m pip install -U pip` and `./.venv/bin/pip install -r requirements.txt`
 
-## Reproduce paper tables/figures from simulations
+## November synthetic results
+
+Run `python scripts/run_theory_matched_ols.py` for the bounded OLS example. The separate formal simulation grid uses `python scripts/run_core_dml_formal_grid.py --help`; its table builder is `scripts/build_core_grid_tables.py`. The external empirical datasets are excluded.
+
+## Earlier simulation workflows
 Runs the main simulation study (can take time depending on `R`, learners, and grid size):
 
 - `python scripts/run_full_simulation_study.py`

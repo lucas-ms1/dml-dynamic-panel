@@ -1,161 +1,148 @@
-\section{Appendix: Proofs and Additional Results}
+\section{Proofs and Additional Results}
 
-This appendix provides proof sketches for the main asymptotic results and records a joint-score extension for estimating $(\rho_0,\theta_0)$ simultaneously.
+\subsection{Proof of Theorem \ref{thm:an} (asymptotic normality)}
 
-\subsection{A.1 Proof sketch for Theorem \ref{thm:an} (asymptotic normality)}
-
-We sketch the standard DML argument adapted to unit clustering and weak within-unit dependence.
-
-\paragraph{Step 1: Cross-fitted moment equation.}
-Let $\hat\eta$ denote the cross-fitted nuisance estimates and define the sample moment
+\paragraph{Fold-specific residuals on the original scale.}
+Write $M=T-L_\ast$, $n=NM$, and $M_k=|\mathcal T_k|$. Let $c_{ik}(h)$ map a raw history $h$ to the covariates centered using fold $k$'s training means for unit $i$. The two predictions on the original scale are
 \[
-\hat M(\theta) := \frac{1}{n}\sum_{(i,t)\in\mathcal{I}} \psi\big((Y_{it},D_{it},X_{it}),\theta,\hat\eta\big).
+ \widehat L_{ik}(h)=\bar Y_i^{(-k)}+\hat\ell^{(-k)}(c_{ik}(h)),
+ \qquad
+ \widehat R_{ik}(h)=\bar D_i^{(-k)}+\hat m^{(-k)}(c_{ik}(h)).
 \]
-By construction, the pooled estimator $\hat\theta$ in \eqref{eq:theta_hat} solves $\hat M(\hat\theta)=0$.
+Subtracting these predictions from $Y_{it}$ and $D_{it}$ gives exactly the residuals in Algorithm 1. Compare them to $\ell_0(H_{it},A_i)=\E[Y_{it}\mid H_{it},A_i]$ and $m_0(H_{it},A_i)=\E[D_{it}\mid H_{it},A_i]$. The prediction errors $a_{it}=\widehat L_{ik}(H_{it})-\ell_0(H_{it},A_i)$ and $d_{it}=\widehat R_{ik}(H_{it})-m_0(H_{it},A_i)$ therefore include errors from estimating unit means and centering the histories. The feasible regressions use the observed training means in \eqref{eq:lifted_predictions}.
 
-\paragraph{Step 2: Linearization in $\theta$.}
-A mean-value expansion yields
+\paragraph{Separation of the raw training and test records.}
+Condition on all unit types. For one unit and fold, let $L,F,R$ be the left training, evaluation, and right training blocks of raw records, expanded to include all dates that supply lagged inputs. The purge $B_T+L_\ast$ leaves a raw-data separation of at least $B_T$ on both sides. Write $P_{LFR}$ for the conditional joint law and let $d_{\rm TV}$ denote total variation. We use an independent-block comparison \citep{yu1994rates}. Absolute regularity bounds the distance to the product at each cut. Splitting first between $L$ and $(F,R)$ and then between $F$ and $R$ gives
 \[
-0=\hat M(\hat\theta)=\hat M(\theta_0) + \hat J(\bar\theta)\,(\hat\theta-\theta_0),
+ d_{\rm TV}(P_{LFR},P_L\otimes P_F\otimes P_R)\le 2\beta(B_T).
 \]
-where $\hat J(\bar\theta)$ is the sample Jacobian evaluated at an intermediate value $\bar\theta$.
-Under Assumption \ref{ass:score_reg} and standard stability arguments,
-$\hat J(\bar\theta)\plim J_0$ with $J_0=-\E[\tilde D_{it}^2]$.
+Restoring the joint training law costs at most $d_{\rm TV}(P_L\otimes P_R,P_{LR})\le\beta(B_T)$. Thus decorrelating the evaluation block from the entire training set costs at most $3\beta(B_T)$ for that unit, with the product factors ordered according to their block labels. An endpoint fold needs only one cut. The product law across independent units gives a panel bound $3N\beta(B_T)$ by the triangle inequality. Uniformity over types allows integration over their law.
 
-\paragraph{Step 3: Orthogonality and nuisance remainder.}
-Decompose the centered moment:
-\[
-\hat M(\theta_0)-M(\theta_0,\eta_0)
-=
-\underbrace{\Big(\hat M(\theta_0)-M(\theta_0,\hat\eta)\Big)}_{\text{empirical process}}
-+
-\underbrace{\Big(M(\theta_0,\hat\eta)-M(\theta_0,\eta_0)\Big)}_{\text{nuisance effect}}.
-\]
-The nuisance effect is second order because the score is Neyman-orthogonal at $(\theta_0,\eta_0)$ and the nuisances satisfy the product-rate condition in Assumption \ref{ass:nuisance}.
-Formally, a Taylor expansion in $\eta$ plus orthogonality implies
-\[
-M(\theta_0,\hat\eta)-M(\theta_0,\eta_0)=O_p(\|\hat \ell-\ell_{0}\|_2\cdot \|\hat m-m_{0}\|_2)=o_p(n^{-1/2}).
-\]
-Since $n=N(T-L_\ast)$ with fixed $L_\ast$, this remainder is negligible under $\sqrt{N}$ scaling:
-$\sqrt{N}\cdot o_p(n^{-1/2}) = o_p(\sqrt{N/n})=o_p((T-L_\ast)^{-1/2})=o_p(1)$.
-Cross-fitting ensures that the empirical process term behaves as if the nuisances were fixed (trained on an independent sample), up to negligible dependence induced by weak time dependence and fold construction.
+In the resulting comparison experiment for fold $k$, keep the actual training panel and all preprocessing, tuning and learner randomness fixed, and draw independent evaluation trajectories across units from their original block laws conditional on their respective types. Write $\E_k^*$ and $\Var_k^*$ for expectation and variance conditional on the types, training records and independent learner randomness in this experiment. Each evaluation trajectory retains its internal serial dependence. For any foldwise bad event the actual probability is bounded by its comparison-experiment probability plus $3N\beta(B_T)$. Summing over the fixed $K$ folds costs at most $3KN\beta(B_T)=o(1)$. This probability bound applies even to events involving statistics multiplied by $\sqrt n$. No joint independence across folds is required.
 
-\paragraph{Step 4: Cluster CLT and influence function.}
-Combining the above, we obtain the asymptotic linear representation
-\[
-\sqrt{N}(\hat\theta-\theta_0)
-=
--J_0^{-1}\cdot \frac{1}{\sqrt{N}}\sum_{i=1}^N \Big(\frac{1}{T-L_\ast}\sum_{t\in\mathcal{T}_{\mathrm{use}}}
-\psi\big((Y_{it},D_{it},X_{it}),\theta_0,\eta_0\big)\Big)
-+o_p(1).
-\]
-Define the observation-level influence function $\varphi_{it} := -J_0^{-1}\psi((Y_{it},D_{it},X_{it}),\theta_0,\eta_0)$ and the cluster-level influence function $S_i := (T-L_\ast)^{-1}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it}$ as in Theorem \ref{thm:an}.
-Then the representation becomes
-\[
-\sqrt{N}(\hat\theta-\theta_0) = \frac{1}{\sqrt{N}}\sum_{i=1}^N S_i + o_p(1).
-\]
-Under Assumption \ref{ass:dependence}, the clusters $\{S_i\}_{i=1}^N$ are independent across $i$ (since units are independent) and each $S_i$ aggregates weakly dependent within-unit observations.
-A cluster (unit-level) central limit theorem yields asymptotic normality with variance $\Omega = \Var(S_i)$ as stated in Theorem \ref{thm:an}.
+For example, under $\beta(j)\le C e^{-cj}$, the choice $B_T=\lceil(\log(NK)+s_T)/c\rceil$ works for $s_T\to\infty$ and $\log(NK)+s_T=o(T)$. Under $\beta(j)\le Cj^{-a}$, the conditions $(NK)^{1/a}/B_T\to0$ and $B_T/T\to0$ are compatible whenever $NK=o(T^a)$ and imply the separation bound. The within-block summability required below holds in this polynomial example if $a(p-2)/p>1$. The per-unit mixing rate and the growth of $N$ thus jointly determine which buffer lengths justify the proof.
 
-\subsection{A.1.1 Proof sketch for Corollary \ref{cor:nickell} (Nickell-type contamination)}
+\paragraph{Exact nuisance expansion.}
+Put $V_{it}=D_{it}-m_0(H_{it},A_i)$, $E_{it}=Y_{it}-\ell_0(H_{it},A_i)-\theta_T V_{it}$ and $\psi^0_{it}=V_{it}E_{it}$. On the held-out block the score difference at the projection target is
+\begin{align}
+ \Delta_{it}
+ &=\hat\psi_{it}(\theta_T)-\psi^0_{it} \notag\\
+ &=-V_{it}a_{it}+\theta_T V_{it}d_{it}-d_{it}E_{it}
+      +a_{it}d_{it}-\theta_T d_{it}^2 . \label{eq:app_score_difference}
+\end{align}
+In the comparison experiment $a_{it}$ and $d_{it}$ are functions of the held-out history when the training records and types are fixed. Both $V_{it}$ and $E_{it}$ have conditional mean zero given the feature vector $H_{it}$ and type $A_i$ by the definitions of the two oracle regressions. The first three terms in \eqref{eq:app_score_difference} consequently have zero conditional expectation given the training records and types. For any $\xi>0$, the $O_p$ bounds in Assumption \ref{ass:nuisance} give a constant $C_\xi$ bounding both error norms divided by their rates on a training event of probability at least $1-\xi$ for all sufficiently large $n$. On this event Cauchy--Schwarz gives
+\[
+ |\E_k^* \Delta_{it}|
+  =|\E_k^*(a_{it}d_{it}-\theta_T d_{it}^2)|
+  \le C_\xi^2 u_n,\qquad u_n:=r_D r_Y+|\theta_T|r_D^2 .
+\]
+The condition $\sqrt n\,u_n=o(1)$ controls the full mean error. A rate for $r_D r_Y$ alone leaves the second term unrestricted for a nonzero slope.
 
-Corollary \ref{cor:nickell} relaxes the exact conditional mean restriction in Assumption \ref{ass:exogeneity} and allows a small (Nickell-order) violation as in Assumption \ref{ass:nickell}.
-Write the score at the true nuisances as
+\paragraph{Fluctuations on the evaluation block.}
+For $p=2+\epsilon$, H\"older's inequality applied to the five products in \eqref{eq:app_score_difference} gives $\|\Delta_{it}\|_{p,k}^*\le C(r_Y+r_D+u_n)=:s_n=o(1)$ from the conditional $2p$-norm bounds and bounded $\theta_T$. The same bound, up to a factor of two, holds after subtracting $\E_k^*\Delta_{it}$. At dates $t,t+h$ with $h>L_\ast$, the raw histories are separated by $h-L_\ast$. The absolute value of their score-error covariance is bounded by
 \[
-\psi_{it}(\theta,\eta_0)=\tilde D_{it}\big(\tilde Y_{it}-\theta\,\tilde D_{it}\big),
+ C s_n^2\,\beta(h-L_\ast)^{1-2/p}.
 \]
-where $\tilde Y_{it}=\ddot Y_{it}-\ell_0(W_{it})$ and $\tilde D_{it}=\ddot D_{it}-m_0(W_{it})$.
-Using $\ddot Y_{it}=\theta_0\ddot D_{it}+h_0(W_{it})+\ddot U_{it}$ and the definitions of $(\ell_0,m_0)$, we have
+Indeed, couple the two histories with a pair having the product law, with mismatch probability at most $\beta(h-L_\ast)$. The two products agree off the mismatch event, and H\"older's inequality bounds each product restricted to that event by the product of the two $p$-norms times the mismatch probability to the power $1-2/p$. For $h\le L_\ast$ use the bound $Cs_n^2$. Summing the covariance bounds over time and then over independent evaluation units yields
 \[
-\tilde Y_{it}-\theta_0\tilde D_{it}
-=
-\ddot U_{it}-\E[\ddot U_{it}\mid W_{it}].
+ \Var_k^*\!\left(\frac1{NM_k}\sum_{i=1}^N\sum_{t\in\mathcal T_k}\Delta_{it}\right)
+ \le \frac{Cs_n^2}{NM_k},
 \]
-Therefore the population moment at $\theta_0$ satisfies
+where $C$ is independent of $N,T$ and the fold. Since $M_k/M$ is bounded away from zero, conditional Chebyshev's inequality and the bound $u_n$ give $\sqrt n\,(NM_k)^{-1}\sum_{i=1}^N\sum_{t\in\mathcal T_k}\Delta_{it}=o_p(1)$ on each fold. The error probability used to choose the training event can be taken arbitrarily small. Transferring the fold bounds by total variation and taking their $M_k/M$-weighted average proves
 \[
-M(\theta_0,\eta_0)=\E[\psi_{it}(\theta_0,\eta_0)]
-=
-\E[\tilde D_{it}\ddot U_{it}],
+ \frac1{\sqrt n}\sum_{i=1}^N\sum_{t\in\mathcal T_{\rm use}}
+   [\hat\psi_{it}(\theta_T)-\psi^0_{it}]=o_p(1).
 \]
-since $\E[\tilde D_{it}\E[\ddot U_{it}\mid W_{it}]]=0$ by $\E[\tilde D_{it}\mid W_{it}]=0$.
-Under Assumption \ref{ass:nickell}, $\E[\ddot U_{it}\mid \ddot D_{it},W_{it}]=r_{it,T}$ with $\|r_{it,T}\|_2\le C/T$, so
-\[
-M(\theta_0,\eta_0)
-=
-\E[\tilde D_{it}r_{it,T}]
-\le
-\|\tilde D_{it}\|_2\,\|r_{it,T}\|_2
-=
-O(T^{-1}),
-\]
-which yields the bias term $O(\sqrt{N}/T)$ in the $\sqrt{N}$-scaled expansion. If $\sqrt{N}/T\to 0$, this term is $o(1)$ and does not affect the limiting distribution in Theorem \ref{thm:an}.
 
-\subsection{A.1.2 Global within demeaning and fold purity}
-
-The blocked-time cross-fitting scheme is designed to prevent nuisance learners from exploiting serial dependence by training on observations too close in time to the held-out block.
-Global within demeaning couples all time periods through the unit mean $\bar A_i=T^{-1}\sum_{t=1}^T A_{it}$, so one may worry that it reintroduces train--test dependence.
-Here we record a simple bound showing that this coupling is weak in large $T$: each held-out observation enters a training-period within residual only through $\bar A_i$ with weight $1/T$, so the induced cross-block correlation vanishes as $T\to\infty$.
-
-\paragraph{A covariance bound.}
-Fix a unit $i$ and write $\bar U_i:=T^{-1}\sum_{r=1}^T U_{ir}$ and $\ddot U_{it}:=U_{it}-\bar U_i$.
-For any $t,s\in\{1,\dots,T\}$,
-\begin{align*}
-\Cov(\ddot U_{it},U_{is})
-&=
-\Cov(U_{it},U_{is})-\Cov(\bar U_i,U_{is})\\
-&=
-\Cov(U_{it},U_{is})
--\frac{1}{T}\sum_{r=1}^T \Cov(U_{ir},U_{is}).
-\end{align*}
-Under Assumption \ref{ass:dependence}, standard mixing inequalities imply that the autocovariances of $(U_{it})$ are absolutely summable, so there exists a constant $C<\infty$ (uniform in $s$ and $T$) such that
+\paragraph{Jacobian and cluster central limit theorem.}
+Let $\hat Q=n^{-1}\sum_{i,t}(V_{it}-d_{it})^2$. For the squared oracle residuals, the independent unit averages $M^{-1}\sum_t V_{it}^2$ have uniformly bounded second moments, so $n^{-1}\sum_{i,t}V_{it}^2-Q_T=o_p(1)$. The foldwise bound $\E_k^* d_{it}^2\le C r_D^2$, Markov's inequality and the same transfer give $n^{-1}\sum_{i,t}d_{it}^2=o_p(1)$. Cauchy--Schwarz then gives $\hat Q-Q_T=o_p(1)$. The pooled moment is affine in $\theta$, so on the event $\hat Q>0$,
 \[
-\left|\sum_{r=1}^T \Cov(U_{ir},U_{is})\right|\le C.
+ \hat\theta-\theta_T=\frac{\sum_{i,t}\hat\psi_{it}(\theta_T)}{n\hat Q}.
 \]
-Therefore,
+Writing $C_i=M^{-1/2}\sum_t\psi^0_{it}$ and $\omega_T=\Var(C_i)$, we obtain
 \[
-\left|\Cov(\ddot U_{it},U_{is})-\Cov(U_{it},U_{is})\right|
-\le \frac{C}{T}.
+ \sqrt n\,(\hat\theta-\theta_T)
+    =Q_T^{-1}\frac1{\sqrt N}\sum_{i=1}^N C_i+o_p(1).
 \]
-In particular, if $t$ is in a training block and $s$ is in a held-out test block separated by at least $B_T$ periods, the original covariance $\Cov(U_{it},U_{is})$ is small under the mixing condition (and $\alpha(B_T)\to 0$), and the remaining dependence induced by global demeaning is of order $O(1/T)$.
-In the i.i.d.\ benchmark (no serial dependence), the formula gives $\Cov(\ddot U_{it},U_{is})=-\Var(U_{it})/T$ for $t\neq s$.
+The definition of $\theta_T$ gives $\E C_i=0$. The oracle clusters are independent across units and their standardized $2+\epsilon$ moments are uniformly bounded under Assumption \ref{ass:score_reg}. The Lyapunov ratio is then $O(N^{-\epsilon/2})$, giving the standardized normal limit in Theorem \ref{thm:an}. The bounds on $Q_T$ and $\omega_T$ make the standard deviation of the leading term of order $n^{-1/2}$. In the $\sqrt N$ convention, the remainder in this representation is $o_p(M^{-1/2})$.
 
-\paragraph{Implication for the fold-purity discussion.}
-Global within demeaning does create mechanical correlation between training-period within residuals and held-out shocks, but the strength of this correlation vanishes with $T$.
-This is why, in the large-$T$ framework used for our asymptotic results, applying the within filter prior to fold construction does not undo the intended time-block separation for nuisance learning.
-If one nevertheless wants exact fold purity in finite samples, Section \ref{sec:estimation} describes a fold-specific demeaning variant that computes unit means using only the training periods for each fold.
+\subsubsection{Proof of Corollary \ref{cor:nickell} (structural centering)}
 
-\subsection{A.2 Proof sketch for Theorem \ref{thm:V} (variance consistency)}
-
-Write the influence function as $\varphi_{it}=-J_0^{-1}\psi_{it}$ with $\psi_{it}=\psi(\cdot,\theta_0,\eta_0)$.
-Under the conditions of Theorem \ref{thm:an}, a law of large numbers implies $\hat J\plim J_0$.
-Moreover, cross-fitting plus moment bounds imply that replacing $\psi_{it}$ by $\hat\psi_{it}$ is asymptotically negligible in the cluster sums:
+With $P_T$ denoting the population expectation averaged over usable dates, write $b_T=P_T[V_{it}(Y_{it}-\ell_0(H_{it},A_i)-\theta_0V_{it})]$. The oracle population score is affine with slope $-Q_T$, hence
 \[
-\sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it} = \sum_{t\in\mathcal{T}_{\mathrm{use}}} \psi_{it} + o_p(\sqrt{N}).
+ \theta_T-\theta_0=\frac{b_T}{Q_T},\qquad
+ \frac{\sqrt n\,Q_T(\hat\theta-\theta_0)}{\sqrt{\omega_T}}
+ =\frac{\sqrt n\,Q_T(\hat\theta-\theta_T)}{\sqrt{\omega_T}}
+    +\frac{\sqrt n\,b_T}{\sqrt{\omega_T}} .
 \]
-Define $\Psi_i := \sum_{t\in\mathcal{T}_{\mathrm{use}}} \psi_{it}$ and $\hat\Psi_i := \sum_{t\in\mathcal{T}_{\mathrm{use}}} \hat\psi_{it}$.
-By a law of large numbers for independent clusters, $(1/N)\sum_{i=1}^N \hat\Psi_i^2 \plim \E[\Psi_i^2]$.
-Under Theorem \ref{thm:an}, $\E[\Psi_i]=0$; under Corollary \ref{cor:nickell}, $\E[\Psi_i]=(T-L_\ast)M(\theta_0,\eta_0)=O(1)$, which does not affect the scaling of $\E[\Psi_i^2]$ and hence does not alter the consistency argument for $\hat V$.
-Note that $S_i = (T-L_\ast)^{-1}\sum_{t\in\mathcal{T}_{\mathrm{use}}} \varphi_{it} = -J_0^{-1}(T-L_\ast)^{-1}\Psi_i$, so
-\[
-\Var(\Psi_i) = (T-L_\ast)^2 J_0^2 \Var(S_i) = (T-L_\ast)^2 J_0^2 \Omega,
-\]
-where $\Omega = \Var(S_i)$ as in Theorem \ref{thm:an}.
-Since the effective sample size for inference is $N$ (with $T$ entering through within-unit aggregation), and $n = N(T-L_\ast)$, we have
-\[
-\frac{1}{n^2}\sum_{i=1}^N \hat\Psi_i^2
-=
-\frac{1}{N^2(T-L_\ast)^2}\sum_{i=1}^N \hat\Psi_i^2
-\plim
-\frac{1}{N(T-L_\ast)^2}\Var(\Psi_i)
-=
-\frac{J_0^2}{N}\Omega.
-\]
-Therefore, $\hat V = \hat J^{-2} \cdot (1/n^2)\sum_{i=1}^N \hat\Psi_i^2 \plim J_0^{-2} \cdot (J_0^2\Omega/N) = \Omega/N$ by Slutsky's theorem.
+Exact identification gives $b_T=0$. An independently justified bound $|b_T|\le C/T$ is sufficient for the second term to vanish when $\sqrt{N(T-L_\ast)}/T\to0$, equivalently $N/T\to0$ for fixed $L_\ast$. If $\sqrt n\,b_T/\sqrt{\omega_T}$ has a nonzero limit, it shifts the limiting distribution of the structural statistic by that amount.
 
-\subsection{\texorpdfstring{A.3 Joint-score extension for $(\rho_0,\theta_0)$}{A.3 Joint-score extension for (rho0, theta0)}}
+\subsubsection{Verification for the dynamic design in Section \ref{sec:dynamic-treatment-identification}}\label{app:dynamic_design}
+
+To verify the rate for the fitted slopes, write $(B,\beta,e)$ for either $(D,\pi,v)$ or $(Y,\lambda,\theta_0v+\varepsilon)$. The error of the raw-scale fold prediction is exactly
+\[
+ \bar B_{iJ}+\widehat\beta_k W_{it}-\E[B_{it}\mid A_i,H_{it}]
+       = \bar e_{iJ}+(\widehat\beta_k-\beta) W_{it}.
+\]
+The regressors are uniformly bounded by stability and bounded shocks and types. For $\mu_i=\E[H_{it}\mid A_i]$, the numerator for the fold slope error divided by $N|J|$ is the average over $i$ of $|J|^{-1}\sum_{s\in J}(H_{is}-\mu_i)e_{is}-(\bar H_{iJ}-\mu_i)\bar e_{iJ}$. The first average has second moment $O(1/T)$ because its summands are bounded martingale differences. For the second term, bounded regressors and $\E|\bar e_{iJ}|=O(T^{-1/2})$ give the same order in mean absolute value. Hence the numerator is $O_p(T^{-1/2})$. The normalized denominator converges to the positive conditional stationary variance of $H_{it}$, which is common to the types. The expected within-unit variance differs from that limit by $\mathrm{Var}(\bar H_{iJ}\mid A_i)=O(T^{-1})$ by geometric autocovariance decay, and the bounded unit variances obey a cross-sectional law of large numbers. Thus both fitted slopes have error $O_p(T^{-1/2})$. Bounded-shock concentration and a union bound give $\max_{i,k}|\bar e_{iJ}|=O_p(\sqrt{\log(2N)/T})$. The same bound therefore holds for each lifted error uniformly over units, folds, and admissible $H$, hence also for its conditional $L^{2p}$ norm. With $n\asymp NT$, $N\{\log(2N)\}^2/T\to0$ suffices for the required $\sqrt n\,r_D(r_Y+|\theta_0|r_D)\to0$.
+
+At the oracle, $\psi^0_{it}=v_{it}\varepsilon_{it}$. Its bounded, independent, mean-zero summands give uniformly bounded $2+\epsilon$ moments for the normalized sums $C_i$ (for example by the bounded-sum exponential tail bound). This verifies Assumption \ref{ass:score_reg} with $\omega_T=\sigma_v^2\sigma_\varepsilon^2$.
+
+Conditional on type, the stationary state is geometrically absolutely regular. To see this, run two bounded states with common innovations for $b-1$ steps, then couple the last transition using the uniform outcome shock, whose translates have total variation distance bounded by a constant times their displacement. After the states agree, use common innovations from the following date onward. This couples the full future raw records, including their shocks, with mismatch probability at most $C|\lambda|^{b-1}$ up to a fixed one-date shift. The bound is uniform in the initial states and types. For instance, $N=\lfloor\sqrt T\rfloor$ and $B_T=\lceil(\log T)^2\rceil$ satisfy the joint prediction-rate condition, $B_T/T\to0$, and $KN\beta(B_T)\to0$.
+
+\subsubsection{Global within demeaning and fold purity}
+
+Global demeaning inserts held-out observations into the training sample through the unit mean. To quantify one component, fix a unit type and let $\bar U_i=T^{-1}\sum_r U_{ir}$. Conditional on $A_i$,
+\[
+ \Cov(U_{it}-\bar U_i,U_{is}\mid A_i)
+  =\Cov(U_{it},U_{is}\mid A_i)-T^{-1}\sum_{r=1}^T\Cov(U_{ir},U_{is}\mid A_i).
+\]
+When the conditional autocovariances are uniformly absolutely summable, the second term is $O(T^{-1})$. For conditionally i.i.d.\ shocks and $t\ne s$, the covariance is exactly $-\Var(U_{is}\mid A_i)/T$. Each held-out date has weight $1/T$ in the global mean, whereas a fixed-$K$ block supplies a nonvanishing fraction of its inputs. The covariance calculation alone therefore gives no bound for a fitted learner that uses the global mean. Algorithm 1 computes its means from the purged training records, which makes its complete preprocessing map available when conditioning in the proof above.
+
+\subsection{Proof of Theorem \ref{thm:V} (relative variance consistency)}
+
+\paragraph{Oracle unit scores.}
+The definition of $\theta_T$ gives $\E C_i=0$, hence $\E C_i^2=\omega_T$. By Assumptions \ref{ass:dependence} and \ref{ass:score_reg}, the $C_i$ are i.i.d.\ within each row of the array and their squares are uniformly integrable. Truncating $C_i^2$ at a fixed level, applying the weak law to the bounded variables, and then sending the truncation level to infinity gives
+\[
+ \frac1N\sum_i C_i^2-\omega_T=o_p(1).
+\]
+
+\paragraph{Replacing the nuisance functions within unit sums.}
+First hold the slope at $\theta_T$. On the fold-$k$ comparison law of Appendix A.1, write $\Delta_{it}=\hat\psi_{it}(\theta_T)-\psi^0_{it}$ as in \eqref{eq:app_score_difference}. Conditional on the training data, learner randomness and types, the mean error is bounded by a constant times $u_n=r_D(r_Y+|\theta_T|r_D)$. For
+$s_n=C(r_Y+r_D+u_n)$ the conditional covariance bounds in Appendix A.1 give
+\[
+ \E_k^*\!\left[
+   \left(M_k^{-1/2}\sum_{t\in\mathcal T_k}\Delta_{it}\right)^2
+         \right]
+       \le C\{s_n^2+M_k u_n^2\}.
+\]
+Indeed, the sum of the conditional covariances over pairs of dates is at most $C M_k s_n^2$ by summability, and the squared conditional mean of the unnormalized sum is at most $C M_k^2u_n^2$. The bound holds for all units on the fold's nuisance-rate event. With $O_p$ conditional norm bounds the constants may be chosen for any prescribed error probability. Since $s_n=o(1)$ and $\sqrt{NM}\,u_n=o(1)$, conditional Markov's inequality gives $o_p(1)$ for the average over units of the squared normalized fold sums. The comparison error summed over folds is $O(KN\beta(B_T))=o(1)$, so the bound transfers to the observed folds. Cauchy--Schwarz combines the fixed number of folds with weights $\sqrt{M_k/M}$ whose squares sum to one. Writing $\hat C_i(\theta_T)$ for the fitted unit score evaluated at $\theta_T$, we obtain
+\[
+ \frac1N\sum_i\{\hat C_i(\theta_T)-C_i\}^2=o_p(1).
+\]
+
+\paragraph{Substituting the pooled slope.}
+Let $\hat q_i=M^{-1}\sum_t\hat V_{it}^2$. The difference $\hat C_i-\hat C_i(\theta_T)$ is exactly $-\sqrt M(\hat\theta-\theta_T)\hat q_i$. Since $2p>4$, the conditional moment bounds for $V_{it}$ and $d_{it}$ imply $n^{-1}\sum_{i,t}\hat V_{it}^4=O_p(1)$ by conditional Markov's inequality on each comparison fold and transfer to the observed folds. Therefore
+\[
+ \frac1N\sum_i\{\hat C_i-\hat C_i(\theta_T)\}^2
+   = M(\hat\theta-\theta_T)^2\frac1N\sum_i\hat q_i^2
+   \le M(\hat\theta-\theta_T)^2\frac1n\sum_{i,t}\hat V_{it}^4
+   =O_p(N^{-1})
+\]
+by Theorem \ref{thm:an}. Thus $D_N=N^{-1}\sum_i(\hat C_i-C_i)^2=o_p(1)$ without imposing cross-unit independence on the fitted scores.
+
+\paragraph{Sandwich ratio and coverage.}
+Applying Cauchy--Schwarz to the cross term gives
+\[
+ \left|\frac1N\sum_i(\hat C_i^2-C_i^2)\right|
+ \le 2\left(\frac1N\sum_i C_i^2\right)^{1/2}D_N^{1/2}+D_N=o_p(1).
+\] Since $\omega_T$ is bounded away from zero, $(N^{-1}\sum_i\hat C_i^2)/\omega_T\plim1$. Appendix A.1 gives $\hat Q/Q_T\plim1$. Substitution into \eqref{eq:Vhat} proves $n\hat V/(\omega_T/Q_T^2)\plim1$. Studentization and the coverage statements follow from Theorem \ref{thm:an}, Corollary \ref{cor:nickell}, and Slutsky's theorem.
+
+\subsection{\texorpdfstring{Outside-scope joint-score sketch for $(\rho_0,\theta_0)$}{Outside-scope joint-score sketch for (rho0, theta0)}}
 
 The main text treats inference for $\theta_0$ with the dynamic regressor absorbed into the nuisance set $W_{it}$.
-Here we record a joint-score approach for estimating $(\rho_0,\theta_0)$ simultaneously.
+Here we record a joint-score approach only to clarify the boundary of the present paper.
+It is not a dynamic-panel moment-restriction extension and is not part of the claimed contribution.
 
 Let $Z_{it}:=(\ddot Y_{i,t-1},\ddot D_{it})\in\R^2$ and define a nuisance regression
 \[
@@ -163,16 +150,16 @@ m_{Z,0}(W_{it}) := \E[Z_{it}\mid W_{it}],
 \qquad
 \ell_{0}(W_{it}) := \E[\ddot Y_{it}\mid W_{it}],
 \]
-where now $W_{it}$ may exclude $\ddot Y_{i,t-1}$ (e.g., $W_{it}=X_{it}$ or richer lags).
+where now $W_{it}$ excludes $\ddot Y_{i,t-1}$ (e.g., $W_{it}=X_{it}$ or richer lags).
 Define residuals
 \[
 \tilde Z_{it} := Z_{it}-m_{Z,0}(W_{it}),
 \qquad
 \tilde Y_{it} := \ddot Y_{it}-\ell_{0}(W_{it}).
 \]
-Then the target vector $\beta_0:=(\rho_0,\theta_0)$ solves the orthogonal moment condition
+The projection vector $\beta$ solves the moment below. Identifying it with $\beta_0:=(\rho_0,\theta_0)$ requires additional moment restrictions.
 \[
-\E\Big[\tilde Z_{it}\big(\tilde Y_{it}-\tilde Z_{it}'\beta_0\big)\Big]=0.
+\E\Big[\tilde Z_{it}\big(\tilde Y_{it}-\tilde Z_{it}'\beta\big)\Big]=0.
 \]
 With cross-fitted estimates $(\hat m_Z,\hat \ell)$, one obtains the DML estimator
 \[
@@ -182,54 +169,43 @@ With cross-fitted estimates $(\hat m_Z,\hat \ell)$, one obtains the DML estimato
 \left(\frac{1}{n}\sum \hat{\tilde Z}_{it}\hat{\tilde Y}_{it}\right),
 \]
 and inference can proceed using a cluster-robust sandwich variance estimator.
-The orthogonality logic and product-rate conditions extend to the vector case with standard modifications.
+The vector score would require its own nuisance-error and rank conditions.
 
 \paragraph{Nickell bias in the joint score.}
 Because $Z_{it}$ contains the within-demeaned lagged outcome $\ddot Y_{i,t-1}$, within demeaning typically induces $\E[\ddot U_{it}\mid Z_{it},W_{it}]\neq 0$ in finite samples (Nickell bias).
 Thus, the joint-score formulation does not make the dynamic regressor exogenous; it only makes the moment condition orthogonal to first-stage (nuisance) estimation error.
 Allowing $W_{it}$ to exclude $\ddot Y_{i,t-1}$ may be convenient for nuisance modeling, but it does not remove the within-induced correlation between $\ddot Y_{i,t-1}$ and $\ddot U_{it}$.
 
-For $\sqrt{N}$ inference on $\beta_0=(\rho_0,\theta_0)$ in the large-$N$, large-$T$ regime, one can impose the vector analogue of Assumption \ref{ass:nickell}:
-when $Z_{it}$ includes $\ddot Y_{i,t-1}$,
-\[
-\E[\ddot U_{it}\mid Z_{it}, W_{it}] = r_{it,T}
-\quad\text{with}\quad
-\|r_{it,T}\|_2 \le C/T
-\quad\text{and}\quad
-\sqrt{N}/T\to 0.
-\]
-This implies the induced violation of the joint moment condition enters at Nickell order $1/T$ and is $o(N^{-1/2})$, so it is asymptotically negligible for inference (cf.\ Corollary \ref{cor:nickell}).
-When $T$ is small, additional bias correction or moment-based dynamic panel methods are needed for reliable inference on $\rho_0$.
+For a joint structural interpretation one would need both a nonsingular residual-regressor second-moment matrix and a proof that the vector of oracle moments at $(\rho_0,\theta_0)$ vanishes on the inference scale. With a nondegenerate long-run covariance and a verified drift of order $1/T$, negligibility requires $\sqrt{N(T-L_\ast)}/T\to0$ for a nonzero leading bias. The treatment-only theorem establishes neither condition for the joint score. Classical differenced instrumental-variable moments use lagged levels under separate timing and rank restrictions \citep{arellano1991some}.
 
-\subsection{A.4 Detailed Simulation Results}
+\subsection{Full Core-Grid Simulation Summary}
 
-Table \ref{tab:sim_grid_detailed} reports detailed simulation results for all scenarios and methods, including bias, RMSE, empirical standard deviation, mean standard error, coverage, and size over $R=200$ Monte Carlo replications.
+Table \ref{tab:core_grid_full_summary} reports the full set of final core-grid rows used in Section \ref{sec:simulation}.
+All rows use $R=500$ replications and are generated from the two final output directories listed in the reproducibility note of Section \ref{sec:simulation}.
 
 \begin{table}[p]
 \centering
-\caption{Detailed Monte Carlo results: bias, RMSE, empirical standard deviation (Emp. SD), mean standard error (Mean SE), coverage of 95\% confidence intervals, and size (fraction of replications with valid standard errors) over $R=200$ replications.}
-\label{tab:sim_grid_detailed}
+\caption{Full core-grid simulation summary.}
+\label{tab:core_grid_full_summary}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2.5pt}
 \renewcommand{\arraystretch}{0.95}
-\begin{adjustbox}{max width=\textwidth,max height=0.4\textheight}
-\input{tables/sim_grid_results_detailed.tex}
+\begin{adjustbox}{max width=\textwidth,max height=0.72\textheight}
+\input{tables/core_grid_full_summary.tex}
 \end{adjustbox}
 \vspace{0.25em}
 \begin{minipage}{0.9\linewidth}
-\footnotesize \emph{Notes:} All methods use unit-clustered robust standard errors. DML uses blocked-time cross-fitting with $K=4$ folds. Coverage and size marked as ``--'' indicate standard errors were not available or invalid.
+\footnotesize \emph{Notes:} Cov. is empirical coverage of nominal 95\% intervals. Eff. share and Max wt. summarize score-weight concentration where residual diagnostics are available. Blank cells indicate metrics not returned by that estimator family.
 \end{minipage}
 \end{table}
 
-\subsection{A.5 Simulation Inference Diagnostics}
+\subsection{\texorpdfstring{Supplemental Scaling Stress Evidence: Growing $T$ and Buffers $B_T$}{Supplemental Scaling Stress Evidence: Growing T and Buffers B\_T}}
 
-Table \ref{tab:sim_inference_diagnostics} reports SE ratios (mean reported SE divided by empirical SD) for the simulation grid.
+The tables and figures in this subsection are supplemental stress evidence from earlier scaling runs.
+They are retained to document additional behavior as $T$ and buffer rules vary, but they are not the main Monte Carlo evidence for the paper.
+The main simulation claims are based on the final $R=500$ core grid in Section \ref{sec:simulation} and Table \ref{tab:core_grid_full_summary}.
 
-\input{tables/sim_inference_diagnostics.tex}
-
-\subsection{\texorpdfstring{A.6 Scaling Experiment: Growing $T$ and Buffers $B_T$}{A.6 Scaling Experiment: Growing T and Buffers B\_T}}
-
-To better align Monte Carlo evidence with Assumption \ref{ass:asymptotic} (where $T\to\infty$ and $B_T\to\infty$ with $B_T/T\to 0$), we run auxiliary experiments that vary $T$ and compare blocked-time DML under buffer rules that grow with $T$ (e.g., $B_T=\lceil\log T\rceil$ and $B_T=\lfloor\sqrt{T}\rfloor$). We report extended diagnostics (bias, RMSE, SD vs.\ mean SE, t-statistics, and invalid counts) to distinguish bias-driven undercoverage from variance mis-scaling.
+To study the finite-sample effect of changing the time dimension and buffer, we run auxiliary experiments that vary $T$ and compare blocked-time DML under buffer rules that grow with $T$ (e.g., $B_T=\lceil\log T\rceil$ and $B_T=\lfloor\sqrt{T}\rfloor$). We report extended diagnostics (bias, RMSE, SD vs.\ mean SE, t-statistics, and invalid counts) to distinguish bias-driven undercoverage from variance mis-scaling.
 
 \paragraph{Main nonlinear DGP with Lasso.}
 \begin{table}[p]
@@ -421,7 +397,7 @@ To better align Monte Carlo evidence with Assumption \ref{ass:asymptotic} (where
 
 \paragraph{Interpreting the linear $N$-scaling panel.}
 Table \ref{tab:sim_t_buffer_scaling_nscale} shows modest nonzero mean $t$-statistics at fixed $T$, especially when $T$ is small and $N$ is large.
-This is consistent with Nickell-order within-transformation bias of order $1/T$ when lagged outcomes enter the information set, which appears as an $O(\sqrt{N}/T)$ shift in the $\sqrt{N}$ expansion (Corollary \ref{cor:nickell}).
+A dynamic bias of order $1/T$ would produce an $O(\sqrt{N(T-L_\ast)}/T)$ shift in the standardized expansion (Corollary \ref{cor:nickell}). This simulation does not establish the order or source of the bias.
 
 \paragraph{Nonlinear $N$-scaling (Lasso/GBM).}
 \begin{table}[p]
@@ -450,4 +426,4 @@ This is consistent with Nickell-order within-transformation bias of order $1/T$ 
 \end{figure}
 
 \paragraph{Interpretation.}
-In the nonlinear DGP with Lasso (Table \ref{tab:sim_t_buffer_scaling}), coverage deteriorates as $T$ grows because bias does not shrink while SEs tighten: by $T\ge 20$ the mean $\hat\theta$ is far from $\theta_0$, the mean $t$-statistic is large, and coverage collapses. This points to nuisance misfit (a linear learner approximating nonlinear confounding), not a variance-scaling bug. The stationary burn-in check (Table \ref{tab:sim_t_buffer_scaling_burnin} and Figure \ref{fig:sim_t_buffer_coverage_burnin}) uses a stabilized feedback coefficient to ensure mixing; coverage still declines with $T$ (about 0.77 at $T=20$, 0.33 at $T=40$, 0.20 at $T=80$) despite small bias. In this burn-in design, the SE/SD ratios also fall sharply (e.g., from about 0.86 at $T=20$ to about 0.57 at $T=80$), indicating that variance underestimation is an important driver of the undercoverage rather than a transient-initialization artifact. The original feedback design with a long burn-in pushes the process into an explosive regime (Table \ref{tab:sim_t_buffer_scaling_burnin_stress} and Figure \ref{fig:sim_t_buffer_coverage_burnin_stress}); we include it only as a stress test illustrating how inference collapses when the DGP violates weak-dependence intuition. The oracle and OLS baselines (Tables \ref{tab:sim_t_buffer_scaling_oracle} and \ref{tab:sim_t_buffer_scaling_ols}) deliver stable SE/SD ratios near one and near-nominal coverage across $T$ and buffer rules, confirming the score and variance normalization. ElasticNet and GBM (Tables \ref{tab:sim_t_buffer_scaling_elasticnet} and \ref{tab:sim_t_buffer_scaling_gbm}) do not mitigate the bias-driven collapse in this high-persistence/high-confounding design; GBM in particular exhibits even larger bias at longer $T$. Table \ref{tab:sim_t_buffer_scaling_gbm} is run under the same nonlinear high-persistence/high-confounding DGP as the other scaling tables (as opposed to the separate explosive-regime burn-in stress test). The GBM bias $\approx 1.2$ cited in the nonlinear $N$-scaling discussion corresponds to $T=40$; it increases further to about $2.6$ by $T=80$, with essentially zero coverage. The extreme and non-monotone SE/SD ratios in the GBM table should therefore be read as part of the misspecification/failure-mode narrative: under severe nuisance misfit, the DML linearization and its variance estimator can behave erratically because the cross-fitted residuals and the estimated Jacobian inherit large approximation errors, unlike the oracle/OLS baselines. The difficulty ladder (Table \ref{tab:sim_t_buffer_scaling_ladder} and Figure \ref{fig:sim_ladder_bias_coverage}) shows undercoverage worsening with stronger dependence and confounding. The nonlinear $N$-scaling check (Table \ref{tab:sim_n_scaling_nonlinear} and Figure \ref{fig:sim_n_scaling_nonlinear_bias_coverage}) indicates bias is largely flat in $N$ (Lasso bias $\approx 0.15$, GBM bias $\approx 1.2$) while mean SE shrinks, reinforcing an approximation-driven interpretation.
+In the nonlinear DGP with Lasso (Table \ref{tab:sim_t_buffer_scaling}), coverage deteriorates as $T$ grows because bias does not shrink while SEs tighten: by $T\ge 20$ the mean $\hat\theta$ is far from $\theta_0$, the mean $t$-statistic is large, and coverage collapses. This points to nuisance misfit (a linear learner approximating nonlinear confounding), not a variance-scaling bug. The stationary burn-in check (Table \ref{tab:sim_t_buffer_scaling_burnin} and Figure \ref{fig:sim_t_buffer_coverage_burnin}) uses a stabilized feedback coefficient to ensure mixing; coverage still declines with $T$ (about 0.77 at $T=20$, 0.33 at $T=40$, 0.20 at $T=80$) despite small bias. In this burn-in design, the SE/SD ratios also fall sharply (e.g., from about 0.86 at $T=20$ to about 0.57 at $T=80$), indicating that variance underestimation is an important driver of the undercoverage rather than a transient-initialization artifact. The original feedback design with a long burn-in pushes the process into an explosive regime (Table \ref{tab:sim_t_buffer_scaling_burnin_stress} and Figure \ref{fig:sim_t_buffer_coverage_burnin_stress}); we include it only as a stress test illustrating how inference collapses when the DGP violates weak-dependence intuition. The oracle and OLS baselines (Tables \ref{tab:sim_t_buffer_scaling_oracle} and \ref{tab:sim_t_buffer_scaling_ols}) deliver stable SE/SD ratios near one and near-nominal coverage across $T$ and buffer rules, confirming the score and variance normalization. ElasticNet and GBM (Tables \ref{tab:sim_t_buffer_scaling_elasticnet} and \ref{tab:sim_t_buffer_scaling_gbm}) do not mitigate the bias-driven collapse in this high-persistence/high-confounding design; GBM in particular exhibits even larger bias at longer $T$. Table \ref{tab:sim_t_buffer_scaling_gbm} is run under the same nonlinear high-persistence/high-confounding DGP as the other scaling tables (as opposed to the separate explosive-regime burn-in stress test). The GBM bias $\approx 1.2$ cited in the nonlinear $N$-scaling discussion corresponds to $T=40$; it increases further to about $2.6$ by $T=80$, with essentially zero coverage. The extreme and irregular SE/SD ratios in the GBM table should therefore be read as part of the misspecification/failure-mode narrative: under severe nuisance misfit, the DML linearization and its variance estimator can behave erratically because the cross-fitted residuals and the estimated Jacobian inherit large approximation errors, unlike the oracle/OLS baselines. The difficulty ladder (Table \ref{tab:sim_t_buffer_scaling_ladder} and Figure \ref{fig:sim_ladder_bias_coverage}) shows undercoverage worsening with stronger dependence and confounding. The nonlinear $N$-scaling check (Table \ref{tab:sim_n_scaling_nonlinear} and Figure \ref{fig:sim_n_scaling_nonlinear_bias_coverage}) indicates bias is largely flat in $N$ (Lasso bias $\approx 0.15$, GBM bias $\approx 1.2$) while mean SE shrinks, reinforcing an approximation-driven interpretation.

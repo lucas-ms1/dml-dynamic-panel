@@ -1,0 +1,19 @@
+\begin{tabular}{l l c r r r}
+\toprule
+Outcome & Estimator & $\hat{\theta}$ (SE) & $n$ & Units & Periods \\
+\midrule
+Y1 & FE-OLS(Unit) & 0.0466 (0.0150) & 64{,}405 & 5{,}443 & 294 \\
+Y1 & Post-ML (Lasso, no CF) & 0.0669 (0.00387) & 1{,}385{,}843 & 14{,}252 & 294 \\
+Y1 & Orthogonal (no split) & 0.0669 (0.00387) & 1{,}385{,}843 & 14{,}252 & 294 \\
+Y1 & DML blocked-time (K=5, B=6) & 0.0599 (0.00356) & 1{,}385{,}843 & 14{,}252 & 294 \\
+\addlinespace
+Y2 & FE-OLS(Unit) & -0.0901 (0.0529) & 64{,}193 & 5{,}437 & 294 \\
+Y2 & Post-ML (Lasso, no CF) & -0.0762 (0.0221) & 1{,}374{,}894 & 14{,}252 & 293 \\
+Y2 & Orthogonal (no split) & -0.0762 (0.0221) & 1{,}374{,}894 & 14{,}252 & 293 \\
+Y2 & DML blocked-time (K=5, B=6) & -0.0780 (0.0216) & 1{,}374{,}894 & 14{,}252 & 293 \\
+\bottomrule
+\end{tabular}
+\vspace{0.25em}
+\begin{minipage}{0.95\linewidth}
+\footnotesize \emph{Notes:} $n$ is the number of usable unit--time observations under each estimator's missingness/feature requirements. Blocked-time DML uses $K=5$ time blocks and buffer $B=\lceil\log T\rceil=6$ months. No residual-based trimming is applied in this main table; Table \ref{tab:regsho_sens} reports sensitivity to residual-based trimming. Standard errors are unit-clustered.
+\end{minipage}

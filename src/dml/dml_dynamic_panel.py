@@ -19,7 +19,7 @@ sys.path.insert(0, str(project_root))
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LassoCV
+from sklearn.linear_model import Lasso, LassoCV, LinearRegression
 from sklearn.ensemble import HistGradientBoostingRegressor
 import statsmodels.api as sm
 from statsmodels.regression.linear_model import OLS
@@ -41,7 +41,8 @@ def run_dml_dynamic_panel(
     k_folds: int,
     buffer_periods: int,
     learner: str = 'lasso',
-    demeaning: str = "global",
+    demeaning: str = "fold",
+    lag_purge_periods: int = 0,
     standardize: bool = True,
     impute: bool = True,
     seed: int = 42,
@@ -49,6 +50,8 @@ def run_dml_dynamic_panel(
     lasso_alpha_max: float = 10.0,
     lasso_n_alphas: int = 50,
     lasso_cv: int = 5,
+    lasso_alpha_y: Optional[float] = None,
+    lasso_alpha_d: Optional[float] = None,
     lasso_max_iter: int = 2000,
     n_jobs: Optional[int] = None,
     hgb_max_iter: int = 100,
@@ -56,6 +59,8 @@ def run_dml_dynamic_panel(
     trim_rule: str = "quantile",
     trim_q: float = 0.995,
     trim_cutoff: float = 8.0,
+    trim_cap: bool = False,
+    trim_eps_abs: float = 0.0,
     trim_eps_var_frac: float = 1e-6,
     trim_eps_var: Optional[float] = None,
     copy_df: bool = True,
@@ -65,7 +70,8 @@ def run_dml_dynamic_panel(
     suggest_buffer_max_lag: Optional[int] = None,
     checkpoint_dir: Optional[Path] = None,
     resume: bool = True,
-    progress_prefix: str = "Fold progress"
+    progress_prefix: str = "Fold progress",
+    return_residuals: bool = False
 ) -> Dict:
     """
     Run DML estimation for dynamic panel data.
@@ -89,11 +95,16 @@ def run_dml_dynamic_panel(
     buffer_periods : int
         Number of periods to exclude from training set adjacent to test block
     learner : str, default 'lasso'
-        Machine learning model: 'lasso' or 'hgb'
-    demeaning : str, default 'global'
+        Nuisance learner: 'ols' (no intercept), 'lasso', 'lasso_fixed', or 'hgb'.
+    demeaning : str, default 'fold'
         Within transformation scheme for $(Y,D,W)$ before nuisance learning.
-        - 'global': demean by unit using all time periods (default; matches the paper's baseline).
-        - 'fold': fold-specific demeaning using training-period means for each fold (strict fold purity).
+        - 'fold': fold-specific demeaning using training-period means for each fold
+          (default and recommended estimator).
+        - 'global': demean by unit using all time periods (comparator; can leak
+          held-out outcomes into transformations).
+    lag_purge_periods : int, default 0
+        Additional adjacent time periods to exclude from training because lagged
+        features can mechanically connect training and evaluation blocks.
     standardize : bool, default True
         Whether to standardize features
     impute : bool, default True
@@ -124,6 +135,10 @@ def run_dml_dynamic_panel(
         Threshold for |ACF(lag)| when suggest_buffer=True
     suggest_buffer_max_lag : int or None, default None
         Maximum lag for ACF heuristic when suggest_buffer=True
+    return_residuals : bool, default False
+        If True, include post-trim residual rows with unit, time, fold,
+        y_tilde, d_tilde, and orthogonal score. The default omits this
+        potentially large payload.
     
     Returns
     -------
@@ -139,11 +154,19 @@ def run_dml_dynamic_panel(
         - mean_abs_d_tilde: Mean absolute value of residualized treatment
         - fold_diagnostics: List of dicts with train/test sizes for each fold
         - trimming: Dict with trimming diagnostics and settings
+        - residuals: DataFrame of post-trim residual rows when return_residuals=True
     """
     np.random.seed(seed)
     demeaning = str(demeaning).strip().lower()
     if demeaning not in {"global", "fold"}:
         raise ValueError("demeaning must be one of {'global', 'fold'}.")
+    buffer_periods = int(buffer_periods)
+    lag_purge_periods = int(lag_purge_periods)
+    if buffer_periods < 0:
+        raise ValueError(f"buffer_periods must be >= 0, got {buffer_periods}")
+    if lag_purge_periods < 0:
+        raise ValueError(f"lag_purge_periods must be >= 0, got {lag_purge_periods}")
+    effective_buffer_periods = buffer_periods + lag_purge_periods
 
     # Normalize numeric tuning parameters (YAML can coerce to strings)
     lasso_alpha_min = 1e-4 if lasso_alpha_min is None else float(lasso_alpha_min)
@@ -172,7 +195,7 @@ def run_dml_dynamic_panel(
     demean_cols = [y_col, d_col] + w_cols
     w_ddot_cols = [f'{w_col}_ddot' for w_col in w_cols]
 
-    # 2) Within transform: global (default) or fold-specific (strict fold purity)
+    # 2) Within transform: fold-specific (default) or global comparator.
     if demeaning == "global":
         needed_ddot_cols = ['y_ddot', 'd_ddot'] + w_ddot_cols
         if reuse_demeaned and all(col in df.columns for col in needed_ddot_cols):
@@ -211,8 +234,16 @@ def run_dml_dynamic_panel(
             "Heuristic buffer suggestion from ACF of demeaned Y "
             f"(threshold={suggest_buffer_threshold}): B={b_heur}"
         )
-    print(f"Creating {k_folds} time-based folds with buffer={buffer_periods}...")
-    folds = make_time_folds(unique_dates, k=k_folds, buffer=buffer_periods)
+    print(
+        f"Creating {k_folds} time-based folds with buffer={buffer_periods}, "
+        f"lag_purge={lag_purge_periods}, effective_buffer={effective_buffer_periods}..."
+    )
+    folds = make_time_folds(
+        unique_dates,
+        k=k_folds,
+        buffer=buffer_periods,
+        lag_purge=lag_purge_periods
+    )
 
     # Checkpointing setup (optional)
     checkpoint_dir_path = Path(checkpoint_dir) if checkpoint_dir is not None else None
@@ -227,7 +258,10 @@ def run_dml_dynamic_panel(
             "w_cols": w_cols,
             "k_folds": k_folds,
             "buffer_periods": buffer_periods,
+            "lag_purge_periods": lag_purge_periods,
+            "effective_buffer_periods": effective_buffer_periods,
             "learner": learner,
+            "demeaning": demeaning,
             "standardize": standardize,
             "impute": impute,
             "seed": seed,
@@ -247,7 +281,7 @@ def run_dml_dynamic_panel(
             with open(meta_path, "r") as f:
                 existing_meta = json.load(f)
             for key, value in meta.items():
-                if key in existing_meta and existing_meta[key] != value:
+                if existing_meta.get(key, None) != value:
                     raise ValueError("Checkpoint metadata does not match current run settings. "
                                      "Use a different checkpoint_dir or delete existing checkpoints.")
         else:
@@ -286,6 +320,8 @@ def run_dml_dynamic_panel(
     y_tilde_list = []
     d_tilde_list = []
     unit_list = []
+    time_list = []
+    fold_list = []
     fold_diagnostics = []
     total_folds = len(folds)
     processed_folds = 0
@@ -305,7 +341,13 @@ def run_dml_dynamic_panel(
             'train_size': int(train_size),
             'test_size': int(test_size),
             'train_dates': len(fold['train_dates']),
-            'test_dates': len(fold['test_dates'])
+            'test_dates': len(fold['test_dates']),
+            'n_train_dates': int(fold.get('n_train_dates', len(fold['train_dates']))),
+            'n_test_dates': int(fold.get('n_test_dates', len(fold['test_dates']))),
+            'n_excluded_dates': int(fold.get('n_excluded_dates', len(fold.get('excluded_dates', [])))),
+            'buffer': int(fold.get('buffer', buffer_periods)),
+            'lag_purge': int(fold.get('lag_purge', lag_purge_periods)),
+            'effective_buffer': int(fold.get('effective_buffer', effective_buffer_periods))
         })
         print(f"  Train: {train_size:,} obs, Test: {test_size:,} obs")
         
@@ -323,6 +365,15 @@ def run_dml_dynamic_panel(
                 y_tilde_list.extend(data["y_tilde"].tolist())
                 d_tilde_list.extend(data["d_tilde"].tolist())
                 unit_list.extend(data["units"].tolist())
+                if return_residuals:
+                    if "times" not in data.files or "folds" not in data.files:
+                        raise ValueError(
+                            "Checkpoint lacks residual time/fold metadata required by "
+                            "return_residuals=True. Use a new checkpoint_dir or delete "
+                            "old checkpoints."
+                        )
+                    time_list.extend(data["times"].tolist())
+                    fold_list.extend(data["folds"].tolist())
                 print(f"  Loaded checkpoint for fold {fold_idx + 1}")
                 processed_folds += 1
                 render_progress(processed_folds, total_folds, prefix=progress_prefix)
@@ -338,6 +389,7 @@ def run_dml_dynamic_panel(
             X_test = X_all[test_mask]
             y_test = y_all[test_mask]
             d_test = d_all[test_mask]
+            time_test = time_all[test_mask]
         else:
             # Fold-specific means computed using training dates only.
             train_df = df.loc[train_mask, [unit_col] + demean_cols]
@@ -350,11 +402,20 @@ def run_dml_dynamic_panel(
 
             train_pos = mean_index.get_indexer(unit_train)
             test_pos = mean_index.get_indexer(unit_test)
-            if (train_pos < 0).any() or (test_pos < 0).any():
-                raise ValueError(
-                    "Fold-specific demeaning failed: some units have no training observations "
-                    "in this fold. This can occur in highly unbalanced panels."
+            if (train_pos < 0).any():
+                raise ValueError("Fold-specific demeaning failed: missing training means for some training units.")
+
+            valid_test = test_pos >= 0
+            if not bool(np.all(valid_test)):
+                dropped = int((~valid_test).sum())
+                kept = int(valid_test.sum())
+                print(
+                    "WARNING: Fold-specific demeaning: dropping "
+                    f"{dropped} test observations whose units have no training observations in this fold "
+                    f"(kept {kept} test observations)."
                 )
+                unit_test = unit_test[valid_test]
+                test_pos = test_pos[valid_test]
 
             train_means = mean_values[train_pos]
             test_means = mean_values[test_pos]
@@ -363,10 +424,20 @@ def run_dml_dynamic_panel(
             d_train = d_raw_all[train_mask] - train_means[:, 1]
             X_train = X_raw_all[train_mask] - train_means[:, 2:]
 
-            y_test = y_raw_all[test_mask] - test_means[:, 0]
-            d_test = d_raw_all[test_mask] - test_means[:, 1]
-            X_test = X_raw_all[test_mask] - test_means[:, 2:]
-        units_test = unit_all[test_mask]
+            y_test_raw = y_raw_all[test_mask]
+            d_test_raw = d_raw_all[test_mask]
+            X_test_raw = X_raw_all[test_mask]
+            time_test = time_all[test_mask]
+            if not bool(np.all(valid_test)):
+                y_test_raw = y_test_raw[valid_test]
+                d_test_raw = d_test_raw[valid_test]
+                X_test_raw = X_test_raw[valid_test]
+                time_test = time_test[valid_test]
+
+            y_test = y_test_raw - test_means[:, 0]
+            d_test = d_test_raw - test_means[:, 1]
+            X_test = X_test_raw - test_means[:, 2:]
+        units_test = unit_test if demeaning != "global" else unit_all[test_mask]
         
         # 4a) Fit nuisance models on training dates
         # Build pipeline for m_y: E[y_ddot | W_ddot]
@@ -376,23 +447,37 @@ def run_dml_dynamic_panel(
         if standardize:
             steps_y.append(('scaler', StandardScaler()))
         
-        if learner == 'lasso':
+        if learner in ('lasso', 'lasso_fixed'):
             # LassoCV with reasonable alphas
-            alphas = np.logspace(np.log10(lasso_alpha_min), np.log10(lasso_alpha_max), lasso_n_alphas)
-            steps_y.append((
-                'model',
-                LassoCV(
-                    alphas=alphas,
-                    max_iter=lasso_max_iter,
-                    cv=lasso_cv,
-                    random_state=seed,
-                    n_jobs=n_jobs
-                )
-            ))
+            if learner == 'lasso':
+                alphas = np.logspace(np.log10(lasso_alpha_min), np.log10(lasso_alpha_max), lasso_n_alphas)
+                steps_y.append((
+                    'model',
+                    LassoCV(
+                        alphas=alphas,
+                        max_iter=lasso_max_iter,
+                        cv=lasso_cv,
+                        random_state=seed,
+                        n_jobs=n_jobs
+                    )
+                ))
+            else:
+                if lasso_alpha_y is None or float(lasso_alpha_y) <= 0:
+                    raise ValueError("learner='lasso_fixed' requires lasso_alpha_y > 0")
+                steps_y.append((
+                    'model',
+                    Lasso(
+                        alpha=float(lasso_alpha_y),
+                        max_iter=lasso_max_iter,
+                        random_state=seed
+                    )
+                ))
+        elif learner == 'ols':
+            steps_y.append(('model', LinearRegression(fit_intercept=False)))
         elif learner == 'hgb':
             steps_y.append(('model', HistGradientBoostingRegressor(random_state=seed, max_iter=hgb_max_iter)))
         else:
-            raise ValueError(f"Unknown learner: {learner}. Must be 'lasso' or 'hgb'")
+            raise ValueError(f"Unknown learner: {learner}. Must be 'ols', 'lasso', 'lasso_fixed', or 'hgb'")
         
         pipeline_y = Pipeline(steps_y)
         pipeline_y.fit(X_train, y_train)
@@ -404,17 +489,31 @@ def run_dml_dynamic_panel(
         if standardize:
             steps_d.append(('scaler', StandardScaler()))
         
-        if learner == 'lasso':
-            steps_d.append((
-                'model',
-                LassoCV(
-                    alphas=alphas,
-                    max_iter=lasso_max_iter,
-                    cv=lasso_cv,
-                    random_state=seed,
-                    n_jobs=n_jobs
-                )
-            ))
+        if learner in ('lasso', 'lasso_fixed'):
+            if learner == 'lasso':
+                steps_d.append((
+                    'model',
+                    LassoCV(
+                        alphas=alphas,
+                        max_iter=lasso_max_iter,
+                        cv=lasso_cv,
+                        random_state=seed,
+                        n_jobs=n_jobs
+                    )
+                ))
+            else:
+                if lasso_alpha_d is None or float(lasso_alpha_d) <= 0:
+                    raise ValueError("learner='lasso_fixed' requires lasso_alpha_d > 0")
+                steps_d.append((
+                    'model',
+                    Lasso(
+                        alpha=float(lasso_alpha_d),
+                        max_iter=lasso_max_iter,
+                        random_state=seed
+                    )
+                ))
+        elif learner == 'ols':
+            steps_d.append(('model', LinearRegression(fit_intercept=False)))
         elif learner == 'hgb':
             steps_d.append(('model', HistGradientBoostingRegressor(random_state=seed, max_iter=hgb_max_iter)))
         
@@ -432,13 +531,18 @@ def run_dml_dynamic_panel(
         y_tilde_list.extend(y_tilde)
         d_tilde_list.extend(d_tilde)
         unit_list.extend(units_test)
+        if return_residuals:
+            time_list.extend(time_test)
+            fold_list.extend([fold_idx + 1] * len(y_tilde))
 
         if checkpoint_file:
             np.savez_compressed(
                 checkpoint_file,
                 y_tilde=y_tilde,
                 d_tilde=d_tilde,
-                units=units_test
+                units=units_test,
+                times=time_test,
+                folds=np.full(len(y_tilde), fold_idx + 1, dtype=int)
             )
 
         processed_folds += 1
@@ -448,6 +552,8 @@ def run_dml_dynamic_panel(
     y_tilde = np.array(y_tilde_list)
     d_tilde = np.array(d_tilde_list)
     units = np.array(unit_list)
+    times = np.array(time_list) if return_residuals else None
+    residual_folds = np.array(fold_list, dtype=int) if return_residuals else None
     
     print(f"\nTotal residuals collected: {len(y_tilde):,}")
 
@@ -477,7 +583,24 @@ def run_dml_dynamic_panel(
             raise ValueError("trim_rule must be 'quantile' or 'cutoff'.")
         if not np.isfinite(cutoff):
             cutoff = float("inf")
-        keep_mask = abs_z <= cutoff
+        keep_mask = np.ones(len(d_tilde), dtype=bool)
+        dropped_small_n = 0
+        if float(trim_eps_abs) > 0:
+            small_mask = np.abs(d_tilde) < float(trim_eps_abs)
+            dropped_small_n = int(small_mask.sum())
+            keep_mask &= ~small_mask
+
+        capped_n = 0
+        if bool(trim_cap) and np.isfinite(cutoff) and sd_total > 0:
+            cap_val = float(cutoff) * float(sd_total)
+            cap_mask = keep_mask & (np.abs(d_tilde) > cap_val)
+            capped_n = int(cap_mask.sum())
+            d_tilde = d_tilde.copy()
+            d_tilde[cap_mask] = np.sign(d_tilde[cap_mask]) * cap_val
+        else:
+            # Backwards-compatible behavior: drop observations beyond cutoff.
+            keep_mask &= abs_z <= cutoff
+
         trimmed_n = int((~keep_mask).sum())
         trimmed_frac = float(trimmed_n / len(d_tilde)) if len(d_tilde) else 0.0
         abs_z_summary = {}
@@ -494,11 +617,15 @@ def run_dml_dynamic_panel(
             "cutoff_source": cutoff_source,
             "trim_q": float(trim_q),
             "trim_cutoff": float(trim_cutoff),
+            "trim_cap": bool(trim_cap),
+            "trim_eps_abs": float(trim_eps_abs),
             "eps_var": eps,
             "eps_var_frac": float(trim_eps_var_frac),
             "n_obs_pre_trim": n_obs_pre_trim,
             "trimmed_n": trimmed_n,
             "trimmed_frac": trimmed_frac,
+            "dropped_small_n": int(dropped_small_n),
+            "capped_n": int(capped_n),
             "var_d_tilde": var_total,
             "sd_d_tilde": sd_total,
             "abs_z_summary": abs_z_summary,
@@ -507,45 +634,32 @@ def run_dml_dynamic_panel(
             y_tilde = y_tilde[keep_mask]
             d_tilde = d_tilde[keep_mask]
             units = units[keep_mask]
+            if return_residuals:
+                times = times[keep_mask]
+                residual_folds = residual_folds[keep_mask]
     
     # 5) After stacking residuals: theta_hat = sum(d_tilde*y_tilde) / sum(d_tilde^2)
     theta_hat = np.sum(d_tilde * y_tilde) / np.sum(d_tilde ** 2)
     
-    # 6) Inference: compute country-clustered SE using statsmodels
-    # Regress y_tilde on d_tilde with no intercept
-    # cov_type='cluster' with groups = unit id
-    print("\nComputing clustered standard errors...")
-    
-    # Create DataFrame for statsmodels
-    df_residuals = pd.DataFrame({
-        'y_tilde': y_tilde,
-        'd_tilde': d_tilde,
-        'unit': units
-    })
-    
-    # OLS regression without intercept
-    # Use numpy arrays to avoid automatic constant addition
-    X = df_residuals[['d_tilde']].values
-    y = df_residuals['y_tilde'].values
-    
-    # Fit OLS - statsmodels won't add constant if we use arrays
-    # and don't call add_constant
-    model = OLS(y, X)
-    result = model.fit(cov_type='cluster', cov_kwds={'groups': df_residuals['unit']})
-    
-    # Extract standard error and t-statistic
-    # The coefficient should be at index 0 (no intercept)
-    se = float(result.bse[0])
-    t_stat = float(result.tvalues[0])
-    
-    # Verify theta_hat matches OLS coefficient (should be very close)
-    ols_theta = float(result.params[0])
-    if abs(theta_hat - ols_theta) > 1e-10:
-        print(f"WARNING: Manual theta_hat ({theta_hat:.10f}) differs from OLS ({ols_theta:.10f})")
-        # Use OLS coefficient for consistency
-        theta_hat = ols_theta
-    
-    # se and t_stat already extracted above
+    # 6) Inference: unit-clustered SE, implemented in NumPy (avoid statsmodels
+    # instability on large panels in some Windows/Python builds).
+    print("\nComputing clustered standard errors (NumPy)...")
+
+    u = y_tilde - theta_hat * d_tilde
+    denom = float(np.sum(d_tilde ** 2))
+    if denom <= 0:
+        se = float("nan")
+        t_stat = float("nan")
+    else:
+        uniq, inv = np.unique(units, return_inverse=True)
+        G = int(len(uniq))
+        s = np.zeros(G, dtype=float)
+        np.add.at(s, inv, d_tilde * u)
+        var = float(np.sum(s ** 2) / (denom ** 2))
+        if G > 1:
+            var *= float(G / (G - 1))
+        se = float(np.sqrt(var))
+        t_stat = float(theta_hat / se) if se > 0 else float("nan")
     
     # Additional diagnostics
     var_d_tilde = np.var(d_tilde)
@@ -559,6 +673,9 @@ def run_dml_dynamic_panel(
         'se': float(se),
         't_stat': float(t_stat),
         'demeaning': str(demeaning),
+        'buffer_periods': int(buffer_periods),
+        'lag_purge_periods': int(lag_purge_periods),
+        'effective_buffer_periods': int(effective_buffer_periods),
         'n_obs': int(n_obs),
         'n_obs_pre_trim': int(n_obs_pre_trim),
         'n_units': int(n_units),
@@ -568,6 +685,19 @@ def run_dml_dynamic_panel(
         'fold_diagnostics': fold_diagnostics,
         'trimming': trimming if trimming is not None else {"enabled": False}
     }
+    if return_residuals:
+        residuals = pd.DataFrame({
+            'unit': units,
+            'time': times,
+            'fold': residual_folds,
+            'y_tilde': y_tilde,
+            'd_tilde': d_tilde
+        })
+        residuals['score'] = residuals['d_tilde'] * (
+            residuals['y_tilde'] - theta_hat * residuals['d_tilde']
+        )
+        results['residuals'] = residuals
+        results['residuals_are_post_trim'] = bool(trim_resid_treatment)
     
     print("\n" + "=" * 60)
     print("DML Estimation Results")

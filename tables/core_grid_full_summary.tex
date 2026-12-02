@@ -1,0 +1,30 @@
+\begin{tabular}{lllrrrrrrr}
+\hline
+Family & Setting & Role & Bias & Cov. & Mean SE & Emp. SD & Eff. share & Max wt. & Fail \\
+\hline
+dgp1\_oracle\_linear\_success & oracle\_known\_nuisance & success & 0.000 & 0.954 & 0.023 & 0.023 & 0.334 & 0.007 & 0 \\
+dgp1\_sparse\_linear\_success & fold\_B1\_L1 & success & -0.007 & 0.938 & 0.026 & 0.026 & 0.334 & 0.007 & 0 \\
+dgp2\_demeaning\_leakage & fold\_B1\_L1 & diagnostic & 0.009 & 0.944 & 0.026 & 0.025 & 0.335 & 0.007 & 0 \\
+dgp2\_demeaning\_leakage & global\_B1\_L1 & diagnostic & 0.006 & 0.944 & 0.024 & 0.024 & 0.335 & 0.007 & 0 \\
+dgp3\_xonly\_buffer\_serial & fold\_B0\_L1 & diagnostic & -0.000 & 0.944 & 0.044 & 0.045 & 0.334 & 0.005 & 0 \\
+dgp3\_xonly\_buffer\_serial & fold\_B1\_L1 & diagnostic & -0.003 & 0.932 & 0.045 & 0.046 & 0.332 & 0.006 & 0 \\
+dgp3\_xonly\_buffer\_serial & fold\_B2\_L1 & diagnostic & -0.001 & 0.926 & 0.047 & 0.049 & 0.333 & 0.005 & 0 \\
+dgp3\_xonly\_buffer\_serial & fold\_B4\_L1 & diagnostic & -0.002 & 0.932 & 0.049 & 0.052 & 0.334 & 0.005 & 0 \\
+dgp3\_lagged\_outcome\_serial\_stress & fold\_B0\_L1 & stress & -0.161 & 0.000 & 0.031 & 0.030 & 0.334 & 0.005 & 0 \\
+dgp3\_lagged\_outcome\_serial\_stress & fold\_B1\_L1 & stress & -0.166 & 0.002 & 0.033 & 0.031 & 0.334 & 0.006 & 0 \\
+dgp3\_lagged\_outcome\_serial\_stress & fold\_B2\_L1 & stress & -0.168 & 0.000 & 0.033 & 0.033 & 0.334 & 0.006 & 0 \\
+dgp3\_lagged\_outcome\_serial\_stress & fold\_B4\_L1 & stress & -0.168 & 0.000 & 0.035 & 0.032 & 0.334 & 0.005 & 0 \\
+dgp5\_nonlinear\_oracle\_success & oracle\_true\_nonlinear & success & 0.001 & 0.950 & 0.024 & 0.024 & 0.333 & 0.007 & 0 \\
+dgp5\_nonlinear\_lasso\_failure & fold\_B1\_L1 & failure & 0.892 & 0.000 & 0.005 & 0.005 & 0.172 & 0.020 & 0 \\
+dgp6\_overlap\_leverage\_stress & weak\_overlap\_fold\_B1\_L1 & failure & -0.001 & 0.942 & 0.027 & 0.027 & 0.023 & 0.066 & 0 \\
+dgp4\_nickell\_dynamic\_stress & T8\_fe\_ols & stress & -0.027 & 0.910 & 0.051 & 0.052 &  &  & 0 \\
+dgp4\_nickell\_dynamic\_stress & T8\_within\_dml & stress & 0.246 & 0.218 & 0.087 & 0.118 & 0.336 & 0.017 & 0 \\
+dgp4\_nickell\_dynamic\_stress & T8\_diff\_gmm & stress & -0.724 & 0.996 & 165.040 & 11.238 &  &  & 0 \\
+dgp4\_nickell\_dynamic\_stress & T20\_fe\_ols & stress & -0.002 & 0.960 & 0.030 & 0.028 &  &  & 0 \\
+dgp4\_nickell\_dynamic\_stress & T20\_within\_dml & stress & 0.013 & 0.924 & 0.031 & 0.032 & 0.335 & 0.008 & 0 \\
+dgp4\_nickell\_dynamic\_stress & T20\_diff\_gmm & stress & 0.722 & 1.000 & 151.176 & 15.159 &  &  & 0 \\
+dgp4\_nickell\_dynamic\_stress & T40\_fe\_ols & stress & -0.001 & 0.964 & 0.021 & 0.020 &  &  & 0 \\
+dgp4\_nickell\_dynamic\_stress & T40\_within\_dml & stress & 0.006 & 0.962 & 0.021 & 0.020 & 0.333 & 0.004 & 0 \\
+dgp4\_nickell\_dynamic\_stress & T40\_diff\_gmm & stress & 0.038 & 1.000 & 428.158 & 19.703 &  &  & 0 \\
+\hline
+\end{tabular}

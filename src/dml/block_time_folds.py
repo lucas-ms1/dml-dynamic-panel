@@ -1,8 +1,8 @@
 """
-Time-based cross-validation folds with buffer.
+Time-based cross-validation folds with buffer and lag purge.
 
 This module provides functionality to create time-based cross-validation folds
-for panel data, with optional buffer periods to prevent data leakage.
+for panel data, with optional buffer and lag-purge periods to prevent leakage.
 """
 
 import pandas as pd
@@ -10,9 +10,14 @@ import numpy as np
 from typing import List, Dict, Optional
 
 
-def make_time_folds(unique_dates: List[pd.Timestamp], k: int, buffer: int = 0) -> List[Dict]:
+def make_time_folds(
+    unique_dates: List[pd.Timestamp],
+    k: int,
+    buffer: int = 0,
+    lag_purge: int = 0
+) -> List[Dict]:
     """
-    Create k-fold time-based cross-validation splits with buffer.
+    Create k-fold time-based cross-validation splits with buffer and lag purge.
     
     Parameters
     ----------
@@ -23,13 +28,17 @@ def make_time_folds(unique_dates: List[pd.Timestamp], k: int, buffer: int = 0) -
     buffer : int, default 0
         Number of periods to exclude from training set immediately
         adjacent to each test block
+    lag_purge : int, default 0
+        Number of additional adjacent periods to exclude because lagged
+        features can mechanically connect training and evaluation blocks
     
     Returns
     -------
     List[Dict]
         List of fold dictionaries, each containing:
         - 'test_dates': List of dates in test set
-        - 'train_dates': List of dates in training set (excluding buffer)
+        - 'train_dates': List of dates in training set (excluding buffer/purge)
+        - 'excluded_dates': Non-test dates excluded by buffer/purge
     
     Examples
     --------
@@ -44,10 +53,16 @@ def make_time_folds(unique_dates: List[pd.Timestamp], k: int, buffer: int = 0) -
     """
     if k < 1:
         raise ValueError(f"k must be >= 1, got {k}")
+    buffer = int(buffer)
+    lag_purge = int(lag_purge)
     if buffer < 0:
         raise ValueError(f"buffer must be >= 0, got {buffer}")
+    if lag_purge < 0:
+        raise ValueError(f"lag_purge must be >= 0, got {lag_purge}")
     if len(unique_dates) < k:
         raise ValueError(f"Not enough dates ({len(unique_dates)}) for {k} folds")
+
+    effective_buffer = buffer + lag_purge
     
     # Sort dates
     sorted_dates = sorted(set(unique_dates))
@@ -71,24 +86,25 @@ def make_time_folds(unique_dates: List[pd.Timestamp], k: int, buffer: int = 0) -
         # Test dates for this fold
         test_dates = sorted_dates[start_idx:end_idx]
         
-        # Training dates: all dates except test block and buffer
-        train_dates = sorted_dates[:start_idx] + sorted_dates[end_idx:]
-        
-        # Remove buffer dates if buffer > 0
-        if buffer > 0:
-            # Remove buffer dates before test block
-            if start_idx > 0:
-                buffer_start = max(0, start_idx - buffer)
-                train_dates = [d for d in train_dates if d not in sorted_dates[buffer_start:start_idx]]
-            
-            # Remove buffer dates after test block
-            if end_idx < n_dates:
-                buffer_end = min(n_dates, end_idx + buffer)
-                train_dates = [d for d in train_dates if d not in sorted_dates[end_idx:buffer_end]]
+        # Training dates: all dates outside the test block and effective
+        # buffer/purge window around it.
+        excluded_start = max(0, start_idx - effective_buffer)
+        excluded_end = min(n_dates, end_idx + effective_buffer)
+        excluded_window = set(sorted_dates[excluded_start:excluded_end])
+        test_set = set(test_dates)
+        excluded_dates = sorted(d for d in excluded_window if d not in test_set)
+        train_dates = [d for d in sorted_dates if d not in excluded_window]
         
         folds.append({
             'test_dates': test_dates,
-            'train_dates': sorted(train_dates)  # Ensure sorted
+            'train_dates': sorted(train_dates),  # Ensure sorted
+            'buffer': int(buffer),
+            'lag_purge': int(lag_purge),
+            'effective_buffer': int(effective_buffer),
+            'excluded_dates': excluded_dates,
+            'n_train_dates': int(len(train_dates)),
+            'n_test_dates': int(len(test_dates)),
+            'n_excluded_dates': int(len(excluded_dates))
         })
         
         start_idx = end_idx

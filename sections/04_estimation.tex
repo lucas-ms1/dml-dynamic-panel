@@ -1,24 +1,18 @@
 \section{Estimation Algorithm}\label{sec:estimation}
 
-This section presents an implementable estimator for $\theta_0$ based on an orthogonal score and cross-fitting.
-The construction follows the general DML recipe \citep{chernozhukov2018dml}, but we emphasize fold designs that are appropriate for dynamic panels.
+For each time fold, Algorithm 1 fits two regressions after subtracting training-period unit means. It pools the held-out residuals to estimate the projection coefficient $\theta_T$ in \eqref{eq:orth_moment_target}. Under Lemma \ref{lem:identification} this is the structural treatment coefficient $\theta_0$ when $b_T=0$.
 
 For convenience, the full estimator and inference pipeline is summarized in the following recipe.
 
 \begin{estimatorrecipe}
-\noindent\textbf{Estimator recipe (blocked-time cross-fitted DML with buffer).}\\
-\textit{Inputs:} panel $\{(Y_{it},D_{it},X_{it}): i=1,\dots,N;\ t=1,\dots,T\}$; number of folds $K$; additional buffer length $B\ge 0$ (default $B=\lceil \log T\rceil$); ML learner; lag depths $L_y,L_d,L_x\ge 1$.\\
-\textit{Estimand:} $\theta_0$ characterized by $\E[\psi(\cdot,\theta_0,\eta_0)]=0$, where $\eta_0=(\ell_{0},m_{0})$ (identification follows from Assumption \ref{ass:exogeneity} and Lemma \ref{lem:identification}).\\
-\textit{Nuisances:} $\ell_{0}(w):=\E[\ddot Y_{it}\mid W_{it}=w]$ and $m_{0}(w):=\E[\ddot D_{it}\mid W_{it}=w]$.\\
-\textit{Orthogonal score:} with $\eta=(\ell,m)$,
-$\tilde Y_{it}(\ell):=\ddot Y_{it}-\ell(W_{it})$,
-$\tilde D_{it}(m):=\ddot D_{it}-m(W_{it})$, and
-\[
-\psi\big((Y_{it},D_{it},X_{it}),\theta,\eta\big):=\tilde D_{it}(m)\,\big(\tilde Y_{it}(\ell)-\theta\,\tilde D_{it}(m)\big).
-\]
+\noindent\textbf{Estimator recipe (fold-specific, lag-purged, blocked-time DML).}\\
+\textit{Inputs:} panel $\{(Y_{it},D_{it},X_{it}): i=1,\dots,N;\ t=1,\dots,T\}$; number of folds $K$; additional buffer length $B\ge 0$ (default $B=\lceil \log T\rceil$); ML learner; lag depths $L_y,L_d,L_x\ge0$ for the selected feature blocks (unused blocks are omitted).\\
+\textit{Estimand:} the coefficient $\theta_T$ in \eqref{eq:orth_moment_target}, equal to $\theta_0$ under Assumption \ref{ass:exogeneity}.\\
+\textit{Nuisances:} pooled regressions of the centered outcome and treatment on centered history. Equation \eqref{eq:lifted_predictions} expresses their predictions on the raw scale.\\
+\textit{Score:} the fitted treatment residual times the fitted outcome residual minus $\theta$ times the squared fitted treatment residual.
 \begin{enumerate}
 \setlength{\itemsep}{0.25em}
-\item \textbf{Step 0 (within/FE step and features).} Within-demean to obtain $\ddot Y_{it}$ and $\ddot D_{it}$ and construct $W_{it}=\big(\ddot{Y}_{i,t-1:t-L_y},\ \ddot{D}_{i,t-1:t-L_d},\ \ddot{X}_{i,t:t-L_x}\big)$.
+\item \textbf{Step 0 (features and fold-specific FE step).} Construct the lagged histories entering $W_{it}$ from the raw panel. The recommended estimator computes within transformations fold by fold, using only the training periods for that fold to form unit means; the notation $\ddot A_{it}$ below denotes these fold-specific transformed variables unless explicitly labeled global.
 Let $L_\ast:=\max\{L_y,L_d,L_x\}$ and let the usable time index set be $\mathcal{T}_{\mathrm{use}}:=\{L_\ast+1,\dots,T\}$.
 Let $\mathcal{I}=\{(i,t): i=1,\dots,N;\ t\in\mathcal{T}_{\mathrm{use}}\}$.
 \item \textbf{Step 1 (blocked-time folds with buffer).} Partition $\mathcal{T}_{\mathrm{use}}$ into $K$ contiguous blocks $\{\mathcal{T}_k\}_{k=1}^K$. For each fold $k$, define buffer times
@@ -27,7 +21,7 @@ $\mathcal{G}_k(B_\ast):=\{t\in\mathcal{T}_{\mathrm{use}}:\min_{s\in\mathcal{T}_k
 training times $\mathcal{J}_k(B_\ast):=\mathcal{T}_{\mathrm{use}}\setminus(\mathcal{T}_k\cup\mathcal{G}_k(B_\ast))$,
 fold test set $\mathcal{I}_k:=\{(i,t)\in\mathcal{I}: t\in\mathcal{T}_k\}$,
 and fold training set $\mathcal{J}_k:=\{(i,t): i=1,\dots,N;\ t\in\mathcal{J}_k(B_\ast)\}$.
-\item \textbf{Step 2 (fit nuisances).} For each $k$, fit on $\mathcal{J}_k$:
+\item \textbf{Step 2 (fold-specific demeaning and nuisance fitting).} For each $k$, compute unit means using only $\mathcal{J}_k(B_\ast)$, transform both training and held-out observations with those means, and fit on $\mathcal{J}_k$:
 $\hat \ell^{(-k)}(w)$ for $\E[\ddot Y_{it}\mid W_{it}=w]$ and
 $\hat m^{(-k)}(w)$ for $\E[\ddot D_{it}\mid W_{it}=w]$.
 \item \textbf{Step 3 (residualize and score).} For each $(i,t)\in\mathcal{I}_k$ set
@@ -55,48 +49,24 @@ A $(1-\alpha)$ CI is $\hat\theta\pm z_{1-\alpha/2}\sqrt{\hat V}$.
 \noindent\textit{Implementation note.} Practical guidance for choosing $B$ and optional residualized-treatment trimming are given below in \emph{Choosing the buffer length} and \emph{Implementation details and robustness checks}.
 \medskip
 
-\noindent\textit{Within-demeaning and fold purity.} The within transformation in Step 0 is a deterministic linear filter applied once using all time periods; it removes fixed effects but does not itself involve ML fitting.
-Because the unit mean $\bar A_i=T^{-1}\sum_{t=1}^T A_{it}$ uses the full time path, global demeaning technically couples observations across time blocks and can induce mechanical correlation between a training-period within residual and shocks in a held-out test block.
-In our large-$T$ framework, this induced train--test dependence is negligible: each held-out realization enters the training-period within residual only through $\bar A_i$ with weight $1/T$, so the extra cross-block covariance is of order $O(1/T)$ (see Appendix A.1.2).
-We therefore retain global demeaning (standard in FE panels) while guarding against overfitting through dependence-aware sample splitting for the ML nuisances.
-If strict fold purity is desired in finite samples, an optional fold-specific demeaning variant is described in the implementation notes below.
+\noindent\textit{Within-demeaning and fold purity.} The default implementation uses fold-specific demeaning: for each fold, unit means are computed from the purged training periods and then applied to both the training block and the held-out evaluation block.
+This removes fixed effects without using held-out outcomes or treatments to construct the training transformations.
+Global demeaning remains useful as a comparator because it is the standard fixed-effects transformation, but it is not the recommended default for blocked-time DML.
+Its leakage has two distinct components: a single held-out observation enters its own unit mean with weight $1/T$, while a fixed blocked fold contains a held-out block of length proportional to $T$, so the global-versus-training-only mean gap can be materially larger in finite samples and under drift.
+The demeaning-gap diagnostic compares the global and fold-specific estimates and flags cases where the global transformation should not be trusted.
 
 \subsection{Orthogonal score}
 
-Let $W_{it}$ denote the information set used for nuisance adjustment.
-A baseline choice is
+For $t\in\mathcal T_k$, write $W_{it}^{(-k)}=H_{it}-\bar H_{i,k}$. The following identities hold for every unit, date, and fitted regression,
 \[
-W_{it}=\big(\ddot{Y}_{i,t-1:t-L_y},\ \ddot{D}_{i,t-1:t-L_d},\ \ddot{X}_{i,t:t-L_x}\big),
+ \ddot Y_{it}^{(-k)}-\hat\ell^{(-k)}(W_{it}^{(-k)})=Y_{it}-\widehat L_{ik}(H_{it}),\qquad
+ \ddot D_{it}^{(-k)}-\hat m^{(-k)}(W_{it}^{(-k)})=D_{it}-\widehat R_{ik}(H_{it}).
 \]
-with lag depths $L_y,L_d,L_x\ge 1$ (baseline $L_y=L_d=L_x=1$) and $\ddot{X}_{i,t:t-L_x}$ including contemporaneous $X_{it}$ and its lags.
-Define the nuisance functions
-\[
-\ell_{0}(w) := \E[\ddot{Y}_{it}\mid W_{it}=w],
-\qquad
-m_{0}(w) := \E[\ddot{D}_{it}\mid W_{it}=w].
-\]
-Given candidate estimates $(\ell,m)$, define residualized variables
-\[
-\tilde{Y}_{it}(\ell) := \ddot{Y}_{it}-\ell(W_{it}),
-\qquad
-\tilde{D}_{it}(m) := \ddot{D}_{it}-m(W_{it}).
-\]
-We use the (partialling-out) orthogonal score for $\theta$:
+Thus both the estimator and its cluster standard error can be analyzed on the raw scale. For candidate raw predictions $\eta=(\ell,m)$ the partialling-out score is
 \begin{equation}\label{eq:score}
-\psi\big((Y_{it},D_{it},X_{it}),\theta,\eta\big)
-:=
-\tilde{D}_{it}(m)\,\Big(\tilde{Y}_{it}(\ell)-\theta\,\tilde{D}_{it}(m)\Big),
+ \psi_{it}(\theta,\eta)=(D_{it}-m)\{Y_{it}-\ell-\theta(D_{it}-m)\}.
 \end{equation}
-where $\eta=(\ell,m)$.
-The identifying equation is $\E[\psi(\cdot,\theta_0,\eta_0)]=0$ with $\eta_0=(\ell_{0},m_{0})$, with identification guaranteed by Assumption \ref{ass:exogeneity} and Lemma \ref{lem:identification}.
-
-A key property is Neyman orthogonality:
-small perturbations of the nuisance functions have no first-order effect on the moment condition at the truth.
-Formally, for suitable directions $h$,
-\[
-\left.\frac{\partial}{\partial r}\E\Big[\psi(\cdot,\theta_0,\eta_0+r h)\Big]\right|_{r=0}=0.
-\]
-This removes first-order sensitivity to regularization bias in ML nuisance estimates and is the basis for the product-rate condition in Assumption \ref{ass:nuisance}.
+At the oracle regressions, both $D-m_0$ and $Y-\ell_0-\theta(D-m_0)$ are mean zero given $(H,A)$. This eliminates the first-order mean effect of perturbing either regression. The exact second-order mean and the centered sample fluctuations are derived in Appendix A.1.
 
 \subsection{Cross-fitting under dependence}
 
@@ -106,9 +76,9 @@ In panels with serial dependence, fold construction should avoid training on obs
 Let $L_\ast:=\max\{L_y,L_d,L_x\}$ and let $\mathcal{T}_{\mathrm{use}}:=\{L_\ast+1,\dots,T\}$ be the usable time index set (so that all lagged histories entering $W_{it}$ exist).
 Let $\mathcal{I}=\{(i,t): i=1,\dots,N;\ t\in\mathcal{T}_{\mathrm{use}}\}$ be the index set of usable observations.
 Partition $\mathcal{I}$ into $K$ folds $\{\mathcal{I}_k\}_{k=1}^K$.
-We recommend one of the following dependence-aware fold schemes:
+The estimator analyzed here uses time folds. An alternative design is described below.
 
-\paragraph{(A) Blocked-time folds with an optional buffer (default).}
+\paragraph{(A) Blocked-time folds with lag purge and buffer (default).}
 Partition the usable time index $\mathcal{T}_{\mathrm{use}}$ into $K$ contiguous blocks $\{\mathcal{T}_k\}_{k=1}^K$ and set
 $\mathcal{I}_k := \{(i,t)\in\mathcal{I}: t\in\mathcal{T}_k\}$.
 This holds out entire time blocks, reducing leakage across folds when learning conditional expectations with lags.
@@ -117,48 +87,33 @@ When evaluating fold $k$, define buffer times and training times using an \emph{
 $B_\ast:=B+L_\ast$, where $L_\ast:=\max\{L_y,L_d,L_x\}$ is the maximum lag depth in $W_{it}$:
 with this choice, no training observation has a lagged feature window that overlaps the held-out test block.
 Setting $B=0$ corresponds to ``lag purge only'' (effective buffer $B_\ast=L_\ast$) and should be read as a short-$T$ stress-test/heuristic setting rather than as a theory-covered default.
-For theoretical convenience under serial dependence, the asymptotic results in Section \ref{sec:theory} are stated for buffer sequences $B_T$ that grow slowly with $T$ (so $\alpha(B_T)\to 0$).
-Algorithm 1 defaults to a growing rule such as $B=\lceil \log T\rceil$; we set $B=0$ only in short-$T$ stress-test simulations where additional buffering is infeasible.
-The informal description ``leave-one-time-block-out with a buffer'' refers to this same blocked-time fold scheme with $B>0$.
+The theorem requires $KN\beta(B_T)\to0$. The paper's logarithmic baseline and the short-panel settings in the simulations are reported as implemented.
 
 \subsubsection{Choosing the buffer length}
-Practical guidance for $B$ is analogous to bandwidth or undersmoothing choices: larger buffers reduce train--test dependence leakage but shrink the effective training sample in each fold.
-Thus $B$ trades off dependence control against nuisance-learning precision and may be infeasible when $T$ is small and $K$ is fixed.
-Our recommended default is the logarithmic rule $B=\lceil \log T\rceil$, which satisfies $B_T \to \infty$ and $B_T/T \to 0$ and is typically small in practice.
-Two simple theory-aligned rules that satisfy $B_T \to \infty$ and $B_T/T \to 0$ are
+The effective purge is $B_T+L_\ast$. Training and test raw histories are then separated by at least $B_T$ periods. For example, suppose the conditional absolute regularity coefficients obey $\beta(j)\le C e^{-cj}$ with $c>0$. For any fixed $\delta>0$,
 \[
-B_T = \lceil \log T \rceil
-\qquad\text{and}\qquad
-B_T = \lfloor \sqrt{T} \rfloor.
+ B_T=\left\lceil (1+\delta)\log(NK)/c\right\rceil
 \]
-As a diagnostic alternative (heuristic, not part of the theory), choose $B$ so that serial dependence is empirically small beyond lag $B$:
-compute the sample autocorrelation function of within-demeaned $Y$ (or of residuals from a simple baseline regression) and select the smallest $B$ such that
-$|\widehat{\rho}(\ell)| < 0.05$ for all $\ell \ge B$ over a reasonable lag range.
-This rule-of-thumb calibrates $B$ to the observed persistence without altering the formal assumptions.
+gives $KN\beta(B_T)\le C(NK)^{-\delta}$. Feasibility requires $\log(NK)=o(T)$. Under a polynomial bound $\beta(j)\le Cj^{-a}$, the conditions on the buffer become $(NK)^{1/a}=o(B_T)$ and $B_T=o(T)$, in addition to the summability condition in Assumption \ref{ass:dependence}. Thus $B=\lceil\log T\rceil$ must be checked against both the growth of $N$ and the mixing rate. A residual autocorrelation plot or sensitivity to several buffer lengths describes the sample and does not verify the absolute regularity bound.
 
 \paragraph{(B) Clustered-unit folds.}
-If cross-sectional dependence is a concern (e.g., common shocks beyond $\alpha_i$), one can instead hold out sets of units:
-partition $\{1,\dots,N\}$ into $\{\mathcal{N}_k\}_{k=1}^K$ and set $\mathcal{I}_k:=\{(i,t)\in\mathcal{I}: i\in\mathcal{N}_k\}$.
-This is conservative for strong common dependence.
-
-In the remainder, we present the estimator for a generic fold partition.
+Holding out entire unit histories is another design when units are independent. It requires its own treatment of the held-out units' fixed effects. A shock shared across units also persists across unit folds. Section \ref{sec:theory} treats the blocked-time algorithm in (A).
 
 \subsection{Algorithm (DML partialling-out estimator)}
 
 
 
 
-\textbf{Algorithm 1: Blocked-time cross-fitted DML for dynamic panels}
+\textbf{Algorithm 1: Fold-specific, lag-purged blocked-time DML for dynamic panels}
 
 \textit{Input:} Panel $\{(Y_{it},D_{it},X_{it}): i=1,\dots,N; t=1,\dots,T\}$, lag depths $(L_y,L_d,L_x)$ (default $(1,1,1)$), number of folds $K$ (default $K=4$), additional buffer length $B \ge 0$ (default $B=\lceil \log T\rceil$; use $B=0$ only as a short-$T$ stress-test/heuristic), ML learner.
 
-\textit{Step 1:} Construct lagged histories and within-demean.
+\textit{Step 1:} Construct lagged histories.
 \begin{itemize}
 \item For each unit $i$, compute lags $Y_{i,t-\ell}$ for $\ell=1,\dots,L_y$, $D_{i,t-\ell}$ for $\ell=1,\dots,L_d$, and $X_{i,t-\ell}$ for $\ell=1,\dots,L_x$.
-\item Within-demean $Y_{it}$, $D_{it}$, and the lagged histories by unit to obtain $\ddot{Y}_{it}$, $\ddot{D}_{it}$, $\ddot{Y}_{i,t-\ell}$, $\ddot{D}_{i,t-\ell}$, and $\ddot{X}_{i,t-\ell}$.
-\item Define
+\item Define the raw feature history that will be transformed fold by fold:
 \[
-W_{it} := \big(\ddot{Y}_{i,t-1:t-L_y},\ \ddot{D}_{i,t-1:t-L_d},\ \ddot{X}_{i,t:t-L_x}\big),
+H_{it}=W_{it}^{\mathrm{raw}} := \big(Y_{i,t-1:t-L_y},\ D_{i,t-1:t-L_d},\ X_{i,t:t-L_x}\big),
 \]
 and drop observations with $t\le \max\{L_y,L_d,L_x\}$.
 \end{itemize}
@@ -184,19 +139,22 @@ Equivalently, $B_\ast$ ``purges'' any training observation whose lagged feature 
 
 \textit{Step 3:} For each fold $k=1,\dots,K$:
 \begin{enumerate}
+\item \textbf{Compute fold-specific within variables.}
+For any variable $A_{it}$ used in the estimator, compute $\bar A_i^{(-k)}:=|\mathcal{J}_k(B_\ast)|^{-1}\sum_{t\in\mathcal{J}_k(B_\ast)} A_{it}$ and set $\ddot A_{it}^{(-k)}:=A_{it}-\bar A_i^{(-k)}$ for $t\in\mathcal{J}_k(B_\ast)\cup\mathcal{T}_k$.
+Construct $W_{it}^{(-k)}$ from these fold-specific transformed histories.
 \item \textbf{Train nuisances on training set.}
 Using observations in $\mathcal{J}_k$ (the training set for fold $k$), fit ML regressions:
 \begin{align*}
-\hat \ell^{(-k)}(w) &:= \text{ML estimate of } \E[\ddot{Y}_{it}\mid W_{it}=w] \text{ on } \mathcal{J}_k, \\
-\hat m^{(-k)}(w) &:= \text{ML estimate of } \E[\ddot{D}_{it}\mid W_{it}=w] \text{ on } \mathcal{J}_k.
+\hat \ell^{(-k)}(w) &:= \text{ML estimate of } \E[\ddot{Y}_{it}^{(-k)}\mid W_{it}^{(-k)}=w] \text{ on } \mathcal{J}_k, \\
+\hat m^{(-k)}(w) &:= \text{ML estimate of } \E[\ddot{D}_{it}^{(-k)}\mid W_{it}^{(-k)}=w] \text{ on } \mathcal{J}_k.
 \end{align*}
 
 \item \textbf{Compute residuals on held-out fold.}
 For each $(i,t)\in\mathcal{I}_k$:
 \[
-\hat{\tilde{Y}}_{it} := \ddot{Y}_{it}-\hat \ell^{(-k)}(W_{it}),
+\hat{\tilde{Y}}_{it} := \ddot{Y}_{it}^{(-k)}-\hat \ell^{(-k)}(W_{it}^{(-k)}),
 \qquad
-\hat{\tilde{D}}_{it} := \ddot{D}_{it}-\hat m^{(-k)}(W_{it}).
+\hat{\tilde{D}}_{it} := \ddot{D}_{it}^{(-k)}-\hat m^{(-k)}(W_{it}^{(-k)}).
 \]
 \item \textbf{Score on held-out fold.}
 For each $(i,t)\in\mathcal{I}_k$ define the score
@@ -232,8 +190,8 @@ Fold-specific slopes $\{\hat\theta_k\}_{k=1}^K$ can be reported as diagnostics.
 
 \paragraph{Implementation notes.}
 The algorithm can be implemented with any supervised ML learner for the nuisance regressions, including Lasso (with cross-validation for regularization parameter selection), random forests, or other methods.
-The blocked-time fold construction separates training and test sets in time, reducing overfitting bias while remaining compatible with weak serial dependence under the mixing conditions.
-For variance estimation (described below), the score contributions $\hat\psi_{it}$ are evaluated at the final estimate $\hat\theta$ by recomputing residuals using the cross-fitted nuisance estimates, ensuring consistency of the variance estimator.
+All tuning and preprocessing for a fold must use its training records. The rate conditions in Section \ref{sec:model} apply to the resulting fitted predictions.
+For variance estimation (described below), the score contributions $\hat\psi_{it}$ are evaluated at the final estimate $\hat\theta$ by recomputing residuals using the cross-fitted nuisance estimates, as required by the variance formula in Theorem \ref{thm:V}.
 
 \subsection{Variance estimation and inference}
 
@@ -279,17 +237,15 @@ A $(1-\alpha)$ confidence interval is
 \]
 
 \paragraph{Block-robust alternatives.}
-If dependence is primarily in time (common shocks), one can instead aggregate by time blocks and use a block-HAC style variance estimate.
-We leave a detailed exploration of optimal variance estimation under various dependence structures to future work; our simulations in Section \ref{sec:simulation} report the unit-clustered variance as a transparent baseline.
+The main theory treats units as independent and allows weak dependence only within units over time, so unit-clustered inference is the default.
+In empirical settings with strong common shocks or cross-sectional dependence, unit-clustered standard errors may be optimistic even if the point estimator remains well behaved.
+As a robustness check, one can report time-clustered or multiway-clustered variants; formal DML inference under multiway clustering is developed in \citet{chiang2021multiway}.
+We do not develop multiway dependence theory here and therefore treat such alternatives as sensitivity analyses rather than as part of the formal validity claim.
 
 \subsection{Implementation details}
 
-\paragraph{Within transformation and lag construction.}
-We compute $\ddot{Y}_{it}$ and $\ddot{D}_{it}$ by demeaning within unit using $t=1,\dots,T$ (as in Section \ref{sec:model}).
-Lags $\ddot{Y}_{i,t-1}$ are constructed prior to fold splitting.
-
-\paragraph{Optional: fold-specific within demeaning for strict fold purity.}
-To fully insulate each fold from the held-out block, one can replace global demeaning with a fold-specific transformation.
+\paragraph{Default: fold-specific within demeaning for strict fold purity.}
+The implementation computes the fixed-effect transformation separately for each evaluation fold.
 For fold $k$, compute unit means using only the fold's training times $\mathcal{J}_k(B_\ast)$:
 for any variable $A_{it}$ used in the estimator (including lagged histories that form $W_{it}$),
 set $\bar A_{i}^{(-k)}:=|\mathcal{J}_k(B_\ast)|^{-1}\sum_{t\in\mathcal{J}_k(B_\ast)}A_{it}$ and define
@@ -297,19 +253,22 @@ $\ddot A_{it}^{(-k)}:=A_{it}-\bar A_{i}^{(-k)}$ for all $t\in\mathcal{J}_k(B_\as
 Then train nuisances on $\{\ddot A_{it}^{(-k)}: t\in\mathcal{J}_k(B_\ast)\}$ and score on $\{\ddot A_{it}^{(-k)}: t\in\mathcal{T}_k\}$.
 This eliminates any use of held-out outcomes/treatments in the within transformation while leaving fixed effects removed (since $\alpha_i$ drops out under any time average).
 
-\paragraph{Joint estimation of $(\rho_0,\theta_0)$.}
-The above presentation targets $\theta_0$ after absorbing the dynamic regressor into $W_{it}$.
-An alternative is to estimate $(\rho_0,\theta_0)$ jointly with a two-dimensional orthogonal score.
-For clarity, the main text focuses on inference for $\theta_0$; Appendix A sketches the joint-score extension.
-Because the joint score includes $\ddot Y_{i,t-1}$ as a regressor, it inherits the usual Nickell-order endogeneity from within demeaning and therefore requires a large-$T$ regime (e.g., $\sqrt{N}/T\to 0$) for $\sqrt{N}$ inference on $(\rho_0,\theta_0)$; see Appendix A.3.
+\paragraph{Comparator: global within demeaning.}
+A global fixed-effects transformation computes $\bar A_i=T^{-1}\sum_{t=1}^T A_{it}$ once using the full unit path.
+We retain this only as a comparator and report the standardized demeaning gap $(\hat\theta_{\mathrm{global}}-\hat\theta_{\mathrm{fold}})/\widehat{\mathrm{se}}_{\mathrm{fold}}$.
+Large gaps indicate that the fixed-effects transformation itself is interacting with the blocked fold design, so the global-demeaned estimate should not be interpreted as the preferred DML estimate.
+
+\paragraph{Outside-scope dynamic moment extensions.}
+The present paper targets $\theta_0$ after absorbing the dynamic regressor into $W_{it}$.
+Joint estimation of $(\rho_0,\theta_0)$, or integration with Arellano--Bond-style moment restrictions, is outside the contribution of this version; Appendix A records only a non-operational joint-score sketch to clarify why orthogonality alone does not remove Nickell-type endogeneity.
 
 \paragraph{Small-$T$ considerations.}
 When $T$ is very small, Nickell-type bias may not be negligible for $\rho_0$.
-Moreover, if $W_{it}$ includes within-demeaned lagged outcomes (e.g., $\ddot Y_{i,t-1}$), the same within-induced endogeneity can contaminate the orthogonality condition used for $\theta_0$ unless $T$ is large enough that the resulting bias is $o(N^{-1/2})$ (Assumption \ref{ass:nickell}).
+For the treatment coefficient, any structural drift $b_T$ shifts the standardized statistic by $\sqrt n\,b_T/\sqrt{\omega_T}$. Fold-specific demeaning also contributes to the first-stage errors in Assumption \ref{ass:nuisance}. Either can matter at the scale of a short panel's standard error.
 For genuinely short panels, combining this DML partialling-out approach with classical moment restrictions for dynamics (e.g., difference or system GMM) is a promising direction.
 
 \paragraph{Recommended default pipeline.}
-A practical default is: (i) within-demean $(Y_{it},D_{it},X_{it})$ by unit; (ii) choose $W_{it}$ to include key outcome, treatment, and covariate histories (at least $\ddot Y_{i,t-1}$ and $\ddot D_{i,t-1}$) and transformations of $X_{it}$; (iii) construct blocked-time folds with a growing additional buffer such as $B=\lceil \log T\rceil$ (set $B=0$ only as a short-$T$ stress-test/heuristic); (iv) fit nuisance regressions for $\E[\ddot Y_{it}\mid W_{it}]$ and $\E[\ddot D_{it}\mid W_{it}]$ using a regularized linear learner (Lasso) as a baseline and optionally a nonlinear learner (random forests/boosting) as a robustness check; (v) compute cross-fitted residuals and form $\hat\theta$; and (vi) report unit-clustered inference by default, plus time-clustered or two-way clustered inference if aggregate shocks are salient.
+A practical default is: (i) construct lagged outcome, treatment, and covariate histories; (ii) partition time into blocked folds; (iii) for each fold, compute fold-specific unit means using the purged training periods only; (iv) use an effective buffer $B_\ast=B+L_\ast$ so lag purge and additional temporal separation are explicit; (v) fit nuisance regressions for $\E[\ddot Y_{it}^{(-k)}\mid W_{it}^{(-k)}]$ and $\E[\ddot D_{it}^{(-k)}\mid W_{it}^{(-k)}]$ using a regularized linear learner (Lasso) as a baseline and optionally a nonlinear learner as a robustness check; (vi) compute cross-fitted residuals and form $\hat\theta$; and (vii) report unit-clustered inference together with demeaning-gap, buffer-sensitivity, score-autocorrelation, nuisance-quality, overlap/score-leverage, and trimming-sensitivity diagnostics.
 
 \paragraph{Implementation details and robustness checks.}
 A practical robustness safeguard in the partialling-out score is to inspect the residualized treatment $\hat{\tilde D}_{it}$ for weak variation and extreme values that can dominate the score $\hat\psi_{it}=\hat{\tilde D}_{it}(\hat{\tilde Y}_{it}-\hat\theta\hat{\tilde D}_{it})$.
@@ -319,6 +278,6 @@ Second, compute standardized residualized treatment
 z_{it} := \frac{\hat{\tilde D}_{it}}{\widehat{\mathrm{sd}}(\hat{\tilde D})},
 \]
 and trim observations with $|z_{it}|>c$ using either a high-quantile rule (default $c=Q_{0.995}(|z|)$, with $Q_{0.999}$ as a sensitivity check) or a fixed cutoff (default $c=8$, with $c\in\{6,7,8\}$ as sensitivity).
-Trimming should be applied after cross-fitted residuals are computed and before aggregating the score and variance components.
+Trimming is a sensitivity analysis carried out after cross-fitting. Since it changes the estimating equation, the coverage theorem for the untrimmed pooled slope does not apply directly.
 Reporting requirement: always report the trimming rule, threshold, and fraction trimmed, and state whether $\hat\theta$ and its SE change materially under a more aggressive cutoff.
 A table note template is: ``Residualized-treatment trimming: rule=quantile $0.995$ (cutoff $c=\cdot$); trimmed $x\%$ of $(i,t)$; estimates stable within $y$ SEs under $Q_{0.999}$ (or $c=6$).''

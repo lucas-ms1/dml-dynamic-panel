@@ -5,12 +5,14 @@ They capture persistence, adjustment dynamics, and the intertemporal propagation
 At the same time, modern empirical designs increasingly rely on rich covariate sets (text, transactions, networks, high-frequency aggregates, or flexible transformations) to reduce confounding and to improve predictive content.
 These trends create an inference problem: classical dynamic panel estimators were designed for low-dimensional nuisance structure, while modern machine learning (ML) methods introduce regularization and overfitting biases that invalidate naive post-ML inference.
 
-This paper develops a double/debiased machine learning (DML) approach to inference in a \emph{partially linear dynamic panel} model with high-dimensional controls.
-We focus on a setting in which the object of interest is a \emph{dynamic target parameter}---a coefficient on a policy/treatment regressor in the presence of lagged outcomes and flexible controls---while nuisance components (conditional expectations and/or nonlinear functions of covariates) are estimated with ML.
-The core idea is to combine (i) orthogonal (Neyman-orthogonal) score construction and (ii) sample splitting with cross-fitting to eliminate first-order sensitivity of the target estimator to nuisance estimation error.
-This is in the spirit of \citet{chernozhukov2018dml}, but adapted to panel/time-series dependence and dynamic specifications.
+This paper studies when double/debiased machine learning (DML) can be trusted in a \emph{partially linear dynamic panel} model with high-dimensional controls.
+The object of interest is a coefficient on a policy/treatment regressor in the presence of lagged outcomes and flexible controls, while nuisance components are estimated with ML.
+The core DML idea is to combine Neyman-orthogonal score construction with sample splitting and cross-fitting so that small nuisance errors enter the target estimator only at second order \citep{chernozhukov2018dml}.
+In dynamic panels, however, cross-fitting alone is not enough: within transformations can leak held-out outcomes into training transformations, serial dependence can connect training and evaluation blocks, and persistent nuisance misspecification can dominate the orthogonal-score expansion.
 
-This paper provides a practically implementable framework that addresses the specific challenges of dynamic panels: we construct an orthogonal score for the target parameter that accounts for lagged outcomes and fixed effects, we design a cross-fitting scheme that respects serial dependence through blocked-time folds, and we establish asymptotic normality with feasible cluster-robust variance estimation under weak dependence conditions.
+The contribution is therefore a diagnostic framework, not a general-purpose causal estimator for short dynamic panels.
+The recommended implementation combines fold-specific demeaning, lag purging, buffer-sensitive blocked-time cross-fitting, and pre-specified diagnostics for nuisance quality, score autocorrelation, demeaning gaps, and overlap/score leverage.
+The formal results give a limited large-$N$, large-$T$ justification under weak within-unit dependence and cross-sectional independence; empirical exercises are used as diagnostic illustrations rather than as evidence for a broad causal method.
 
 \subsection{Motivation: dynamics, high dimensionality, and invalid naive inference}
 
@@ -31,18 +33,21 @@ As emphasized in the DML literature, naive ML-based inference is generally inval
 \subsection{Contributions}
 
 This paper makes three main contributions to the literature on inference in dynamic panels with high-dimensional controls.
-(i) \textbf{Dependence-aware cross-fitting for dynamic panels.} We provide a blocked-time cross-fitting scheme with an optional buffer that respects serial dependence in panel data by holding out contiguous blocks of time periods across all units.
-This fold construction separates training and test sets in time, reducing overfitting bias while remaining compatible with weak serial dependence under the mixing conditions.
-(ii) \textbf{Orthogonal score for dynamic target parameters.} We construct a Neyman-orthogonal score for the target parameter $\theta_0$ in a partially linear dynamic panel model, where nuisance objects include conditional expectations of $(Y_{it},D_{it})$ given covariates and lagged outcomes.
-The orthogonalization ensures that nuisance estimation error affects the target estimator only at second order, enabling valid inference even when nuisance functions are estimated with machine learning methods such as Lasso or random forests.
-(iii) \textbf{Feasible inference under weak dependence.} We establish high-level conditions under which blocked-time cross-fitting plus orthogonality yields asymptotically normal inference for the target coefficient, and we provide a feasible variance estimator under unit clustering.
+(i) \textbf{A fold-pure blocked-time DML implementation.} We make fold-specific demeaning, lag purge, and a user-visible additional buffer the default design, while treating global demeaning as a comparator that can be diagnosed rather than assumed harmless.
+(ii) \textbf{A diagnostic map of failure modes.} We focus on three hazards that are easy to miss in applied DML workflows: global-demeaning leakage, train--test temporal dependence, and persistent nuisance bias.
+The diagnostic report includes demeaning-gap, buffer-sensitivity, lag-purge, score-autocorrelation, nuisance-quality, overlap/score-leverage, and trimming-sensitivity checks.
+(iii) \textbf{Conservative large-panel theory and failure interpretation.} We derive a $\sqrt{N(T-L_\ast)}$ expansion under a nondegenerate normalized unit-score variance and a quantitative separation bound. We prove relative consistency of the unit-clustered variance and give a dynamic treatment assignment for which the score identifies the structural coefficient.
+
+In positioning, the closest related contributions are \citet{semenova2023weakdep} on DML inference in high-dimensional dynamic panels under weak dependence and \citet{clarke2025staticfe} on DML for static fixed-effects panels.
+Our novelty is narrower than ``DML for panels'': the paper studies dynamic within-transformed panel DML under blocked-time cross-fitting, buffer choice, demeaning leakage, lag purge, and diagnostic failure modes.
+At the same time, our maintained assumptions are narrower: the main theory treats units as independent and allows weak dependence only within units over time.
 
 \subsection{Roadmap}
 
 The remainder of the paper is organized as follows.
 Section \ref{sec:related} situates our contribution relative to the dynamic panel, semiparametric, and DML literatures, with a comparison table highlighting key methodological differences.
 Section \ref{sec:model} introduces the partially linear dynamic panel model and identifies the target parameter under transparent assumptions.
-Section \ref{sec:estimation} presents the orthogonal score construction and the cross-fitting algorithm, with explicit attention to dependence-aware fold design for panel data.
-Section \ref{sec:theory} provides high-level asymptotic theory establishing asymptotic normality and feasible inference under weak dependence.
-Section \ref{sec:simulation} reports Monte Carlo evidence comparing the proposed estimator to naive plug-in approaches.
+Section \ref{sec:estimation} presents the orthogonal score construction and the fold-specific, lag-purged, buffered cross-fitting algorithm.
+Section \ref{sec:theory} provides high-level asymptotic theory and states the limits of the argument under dynamic-panel bias and persistent nuisance error.
+Section \ref{sec:simulation} reports Monte Carlo evidence organized as success, stress, and failure regimes, followed by empirical diagnostic illustrations.
 Section \ref{sec:conclusion} concludes and discusses extensions.
